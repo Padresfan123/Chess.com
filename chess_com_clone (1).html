@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chess.com - Play Chess Online</title>
+    <!-- Tailwind CSS for layout and utility styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Montserrat -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp UI icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #302e2b;
+            color: #bababa;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Signature Chess.com Colors */
+        .bg-chess-dark { background-color: #262522; }
+        .bg-chess-sidebar { background-color: #262522; }
+        .bg-chess-panel { background-color: #21201d; }
+        .bg-chess-card { background-color: #262421; }
+        .bg-chess-green { background-color: #81b64c; }
+        .bg-chess-green:hover { background-color: #a3d160; }
+        .border-chess-green { border-color: #537133; }
+        .text-chess-green { color: #81b64c; }
+
+        /* Board Square Colors (Classic Green Theme) */
+        .sq-light { background-color: #ebecd0; color: #739552; }
+        .sq-dark { background-color: #739552; color: #ebecd0; }
+        .sq-light.selected, .sq-dark.selected { background-color: #f6f669 !important; }
+        .sq-light.last-move, .sq-dark.last-move { background-color: rgba(246, 246, 105, 0.55) !important; }
+        .sq-check { background: radial-gradient(circle, rgba(235, 97, 80, 1) 0%, rgba(235, 97, 80, 0.7) 50%, rgba(235, 97, 80, 0) 100%) !important; }
+        .sq-koth-hill { box-shadow: inset 0 0 0 3px rgba(247, 198, 49, 0.85); }
+
+        /* Legal move indicator dot */
+        .legal-dot {
+            position: absolute;
+            width: 30%;
+            height: 30%;
+            background-color: rgba(0, 0, 0, 0.14);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .legal-capture-ring {
+            position: absolute;
+            width: 90%;
+            height: 90%;
+            border: 6px solid rgba(0, 0, 0, 0.14);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        /* Piece styling */
+        .chess-piece {
+            width: 90%;
+            height: 90%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            transition: transform 0.08s ease;
+            z-index: 10;
+        }
+        .chess-piece:active { cursor: grabbing; transform: scale(1.08); }
+        .chess-piece svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.25)); }
+
+        /* Custom Scrollbar for Move List */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #21201d; }
+        ::-webkit-scrollbar-thumb { background: #4a4844; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #5e5c57; }
+
+        /* 3D Button Press Effect */
+        .btn-chess-primary {
+            background-color: #81b64c;
+            box-shadow: 0 4px 0 0 #45753c;
+            transition: all 0.1s;
+        }
+        .btn-chess-primary:hover { background-color: #95c85c; }
+        .btn-chess-primary:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 0 #45753c;
+        }
+        .btn-chess-secondary {
+            background-color: #3c3a37;
+            box-shadow: 0 4px 0 0 #2b2926;
+            transition: all 0.1s;
+        }
+        .btn-chess-secondary:hover { background-color: #4b4844; }
+        .btn-chess-secondary:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 0 #2b2926;
+        }
+
+        /* Responsive board container */
+        .board-wrapper {
+            width: 100%;
+            max-width: min(82vh, 640px);
+            aspect-ratio: 1 / 1;
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row min-h-screen bg-[#302e2b]">
+
+    <!-- LEFT NAVIGATION SIDEBAR (Signature Chess.com Rail) -->
+    <aside class="w-full md:w-[145px] lg:w-[165px] bg-chess-sidebar flex md:flex-col justify-between shrink-0 z-30 border-b md:border-b-0 md:border-r border-[#1f1e1b]">
+        <div class="flex md:flex-col items-center md:items-stretch w-full">
+            <!-- Brand Logo -->
+            <a href="#" class="flex items-center gap-2 px-4 py-3 md:py-4 text-white font-extrabold text-xl tracking-tight hover:opacity-90">
+                <i class="fa-solid fa-chess-pawn text-[#81b64c] text-2xl"></i>
+                <span class="hidden sm:inline">Chess<span class="text-[#81b64c]">.com</span></span>
+            </a>
+
+            <!-- Main Nav Links -->
+            <nav class="flex md:flex-col flex-1 overflow-x-auto md:overflow-visible px-1 md:px-0 space-x-1 md:space-x-0 md:space-y-0.5 text-sm font-semibold">
+                <button onclick="switchMode('play')" id="nav-play" class="nav-btn flex items-center gap-3 px-3 py-2.5 text-white bg-[#1f1e1b] border-l-4 border-[#81b64c] transition rounded md:rounded-none whitespace-nowrap">
+                    <i class="fa-solid fa-hand-fist text-[#81b64c] w-5 text-center text-base"></i>
+                    <span>Play</span>
+                </button>
+                <button onclick="switchMode('puzzles')" id="nav-puzzles" class="nav-btn flex items-center gap-3 px-3 py-2.5 text-[#c3c2c1] hover:text-white hover:bg-[#1f1e1b] border-l-4 border-transparent transition rounded md:rounded-none whitespace-nowrap">
+                    <i class="fa-solid fa-puzzle-piece text-[#f7c631] w-5 text-center text-base"></i>
+                    <span>Puzzles</span>
+                </button>
+                <button onclick="switchMode('learn')" id="nav-learn" class="nav-btn flex items-center gap-3 px-3 py-2.5 text-[#c3c2c1] hover:text-white hover:bg-[#1f1e1b] border-l-4 border-transparent transition rounded md:rounded-none whitespace-nowrap">
+                    <i class="fa-solid fa-graduation-cap text-[#57b9e6] w-5 text-center text-base"></i>
+                    <span>Learn</span>
+                </button>
+                <button onclick="switchMode('watch')" id="nav-watch" class="nav-btn flex items-center gap-3 px-3 py-2.5 text-[#c3c2c1] hover:text-white hover:bg-[#1f1e1b] border-l-4 border-transparent transition rounded md:rounded-none whitespace-nowrap">
+                    <i class="fa-solid fa-binoculars text-[#999] w-5 text-center text-base"></i>
+                    <span>Watch</span>
+                </button>
+                <button onclick="switchMode('news')" id="nav-news" class="nav-btn hidden md:flex items-center gap-3 px-3 py-2.5 text-[#c3c2c1] hover:text-white hover:bg-[#1f1e1b] border-l-4 border-transparent transition">
+                    <i class="fa-solid fa-newspaper text-[#999] w-5 text-center text-base"></i>
+                    <span>News</span>
+                </button>
+                <button onclick="switchMode('social')" id="nav-social" class="nav-btn hidden md:flex items-center gap-3 px-3 py-2.5 text-[#c3c2c1] hover:text-white hover:bg-[#1f1e1b] border-l-4 border-transparent transition">
+                    <i class="fa-solid fa-users text-[#999] w-5 text-center text-base"></i>
+                    <span>Social</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Sidebar Bottom Actions -->
+        <div class="hidden md:flex flex-col p-3 gap-2 border-t border-[#1f1e1b]">
+            <button onclick="newGame()" class="btn-chess-primary text-white font-bold py-2 px-3 rounded text-xs flex items-center justify-center gap-2">
+                <i class="fa-solid fa-plus"></i> New Game
+            </button>
+            <button onclick="toggleSound()" id="sound-btn" class="bg-[#3c3a37] hover:bg-[#4b4844] text-[#d3d2d1] font-semibold py-2 px-3 rounded text-xs flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-volume-high"></i> <span>Sound: On</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 lg:gap-6 p-3 sm:p-5 lg:p-6 max-w-[1280px] mx-auto w-full">
+
+        <!-- BOARD COLUMN -->
+        <section class="flex flex-col items-center w-full max-w-[640px] gap-2">
+            <!-- Top Player Bar (Black / Opponent) -->
+            <div class="flex items-center justify-between w-full px-1">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded bg-[#262522] border border-[#3a3834] flex items-center justify-center text-white text-lg">
+                        <i class="fa-solid fa-robot text-[#81b64c]"></i>
+                    </div>
+                    <div>
+                        <div class="text-white font-bold text-sm flex items-center gap-1.5">
+                            <span>Stockfish Lite</span>
+                            <span class="text-[#989795] font-normal text-xs">(1200)</span>
+                        </div>
+                        <div id="captured-by-black" class="text-[#c3c2c1] text-sm h-5 leading-none tracking-tighter"></div>
+                    </div>
+                </div>
+                <div id="clock-black" class="bg-[#262421] text-[#989795] font-mono font-bold text-xl px-3 py-1.5 rounded-md min-w-[84px] text-center shadow-inner border border-[#3a3834]">10:00</div>
+            </div>
+
+            <!-- Interactive Chessboard + Evaluation Bar -->
+            <div class="flex items-stretch gap-2 w-full max-w-[668px]">
+                <!-- Live Evaluation Bar (Shown during Game Review) -->
+                <div id="eval-bar-container" class="hidden w-6 sm:w-7 rounded overflow-hidden bg-[#403d39] border border-[#1f1e1b] flex-col justify-end relative shrink-0 shadow-inner">
+                    <div id="eval-bar-white" class="w-full bg-[#f0f0f0] transition-all duration-300" style="height: 50%;"></div>
+                    <span id="eval-bar-text" class="absolute inset-x-0 text-center text-[9px] font-bold font-mono pointer-events-none bottom-1 text-[#262421]">0.0</span>
+                </div>
+                <div class="board-wrapper relative rounded overflow-hidden shadow-2xl border-2 border-[#1f1e1b] flex-1">
+                    <div id="chessboard" class="grid grid-cols-8 grid-rows-8 w-full h-full"></div>
+
+                    <!-- Game Over Modal Overlay -->
+                    <div id="game-over-modal" class="hidden absolute inset-0 bg-black/70 flex items-center justify-center z-40 p-4">
+                        <div class="bg-[#262522] border border-[#3a3834] rounded-xl p-6 max-w-xs w-full text-center shadow-2xl space-y-4">
+                            <div id="modal-icon" class="text-5xl">🏆</div>
+                            <div>
+                                <h2 id="modal-title" class="text-white font-extrabold text-2xl">White Won!</h2>
+                                <p id="modal-subtitle" class="text-[#989795] text-sm mt-1">by Checkmate</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="newGame()" class="btn-chess-primary text-white font-bold py-2.5 px-4 rounded-lg text-sm flex-1">New Game</button>
+                                <button onclick="startGameReview()" class="btn-chess-secondary text-white font-semibold py-2.5 px-4 rounded-lg text-sm">Review</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Player Bar (White / You) -->
+            <div class="flex items-center justify-between w-full px-1">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded bg-[#262522] border border-[#3a3834] flex items-center justify-center text-white text-lg">
+                        <i class="fa-solid fa-user text-[#57b9e6]"></i>
+                    </div>
+                    <div>
+                        <div class="text-white font-bold text-sm flex items-center gap-1.5">
+                            <span>You</span>
+                            <span class="text-[#989795] font-normal text-xs">(1200)</span>
+                        </div>
+                        <div id="captured-by-white" class="text-[#c3c2c1] text-sm h-5 leading-none tracking-tighter"></div>
+                    </div>
+                </div>
+                <div id="clock-white" class="bg-white text-[#262421] font-mono font-bold text-xl px-3 py-1.5 rounded-md min-w-[84px] text-center shadow">10:00</div>
+            </div>
+        </section>
+
+        <!-- RIGHT CONTROL PANEL (Move List, Actions, Status + Dynamic Sidebar Views) -->
+        <aside class="w-full lg:w-[340px] xl:w-[380px] bg-chess-panel rounded-lg shadow-xl flex flex-col overflow-hidden border border-[#1f1e1b] self-stretch lg:max-h-[760px]">
+            <!-- PLAY VIEW (Default) -->
+            <div id="view-play" class="flex flex-col flex-1 overflow-hidden">
+                <!-- Panel Header Tabs -->
+                <div class="flex bg-[#262522] border-b border-[#1f1e1b] text-xs font-bold uppercase tracking-wider">
+                    <button id="play-tab-game" onclick="switchPlayTab('game')" class="flex-1 py-3.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-list-ol"></i> Moves
+                    </button>
+                    <button id="play-tab-variants" onclick="switchPlayTab('variants')" class="flex-1 py-3.5 text-[#989795] hover:text-white border-b-2 border-transparent transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-chess-board"></i> Variants
+                    </button>
+                    <button onclick="showToast('Game Analysis will appear after the match.')" class="flex-1 py-3.5 text-[#989795] hover:text-white border-b-2 border-transparent transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-magnifying-glass-chart"></i> Analysis
+                    </button>
+                </div>
+
+                <!-- MOVES / LIVE GAME SUB-PANEL -->
+                <div id="play-panel-game" class="flex flex-col flex-1 overflow-hidden">
+                    <!-- Game Status Banner -->
+                    <div id="status-banner" class="bg-[#2a2926] px-4 py-2.5 text-xs font-semibold text-[#d3d2d1] flex items-center justify-between border-b border-[#1f1e1b]">
+                        <span id="turn-indicator"><i class="fa-solid fa-circle text-white mr-1.5 text-[10px]"></i> White to move</span>
+                        <span class="text-[#81b64c] font-mono" id="eval-score">Eval: 0.0</span>
+                    </div>
+
+                    <!-- Active Variant Indicator -->
+                    <div id="active-variant-bar" class="bg-[#23221f] px-4 py-1.5 text-[11px] font-semibold text-[#989795] flex items-center justify-between border-b border-[#1f1e1b]">
+                        <span><i class="fa-solid fa-chess text-[#81b64c] mr-1"></i> <strong id="active-variant-name" class="text-white">Standard</strong></span>
+                        <span id="variant-status-extra" class="font-mono text-[#f7c631]"></span>
+                    </div>
+
+                    <!-- Scrollable Move History Table -->
+                    <div id="move-history" class="flex-1 overflow-y-auto p-2 space-y-0.5 min-h-[180px] max-h-[340px] lg:max-h-none font-mono text-sm">
+                        <div class="text-center text-[#787672] py-8 text-xs font-sans">
+                            Make your first move on the board to start the game!
+                        </div>
+                    </div>
+
+                    <!-- Difficulty / Opponent Selector -->
+                    <div class="p-3 bg-[#262522] border-t border-[#1f1e1b] flex items-center justify-between text-xs">
+                        <span class="text-[#989795] font-semibold">AI Opponent:</span>
+                        <select id="ai-toggle" class="bg-[#3c3a37] text-white rounded px-2 py-1 border border-[#4a4844] outline-none cursor-pointer font-semibold">
+                            <option value="on" selected>Stockfish Lite (Bot)</option>
+                            <option value="off">Pass &amp; Play (2 Players)</option>
+                        </select>
+                    </div>
+
+                    <!-- Action Buttons Row -->
+                    <div class="p-3 bg-[#262522] border-t border-[#1f1e1b] grid grid-cols-3 gap-2">
+                        <button onclick="undoMove()" class="btn-chess-secondary text-white font-semibold py-2.5 rounded text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left"></i> Undo
+                        </button>
+                        <button onclick="flipBoard()" class="btn-chess-secondary text-white font-semibold py-2.5 rounded text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-arrows-up-down"></i> Flip
+                        </button>
+                        <button onclick="resignGame()" class="btn-chess-secondary text-[#eb6150] hover:text-white hover:bg-[#b33430] font-semibold py-2.5 rounded text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-flag"></i> Resign
+                        </button>
+                    </div>
+                </div>
+
+                <!-- VARIANTS & TIME CONTROLS SUB-PANEL (Chess.com Play Menu) -->
+                <div id="play-panel-variants" class="hidden flex-col flex-1 overflow-y-auto p-3.5 space-y-3">
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wider text-[#989795] font-bold mb-1.5">Time Control</div>
+                        <div class="grid grid-cols-3 gap-1.5 text-xs">
+                            <button onclick="setTimeControl(60, this)" class="tc-btn bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] text-[#d3d2d1] py-2 rounded font-bold transition">
+                                <i class="fa-solid fa-bullet text-[#e6912c] mr-1"></i>1 min
+                            </button>
+                            <button onclick="setTimeControl(180, this)" class="tc-btn bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] text-[#d3d2d1] py-2 rounded font-bold transition">
+                                <i class="fa-solid fa-bolt text-[#f7c631] mr-1"></i>3 min
+                            </button>
+                            <button onclick="setTimeControl(600, this)" class="tc-btn bg-[#302e2b] border border-[#81b64c] text-white py-2 rounded font-bold transition">
+                                <i class="fa-solid fa-stopwatch text-[#81b64c] mr-1"></i>10 min
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wider text-[#989795] font-bold mb-1.5">Choose Variant</div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <button onclick="startVariant('standard')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-chess text-[#81b64c] text-base mb-1"></i>
+                                <div class="text-white font-bold">Standard</div>
+                                <div class="text-[#989795] text-[10px]">Classic chess rules</div>
+                            </button>
+                            <button onclick="startVariant('chess960')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-shuffle text-[#57b9e6] text-base mb-1"></i>
+                                <div class="text-white font-bold">Chess960</div>
+                                <div class="text-[#989795] text-[10px]">Randomized back rank</div>
+                            </button>
+                            <button onclick="startVariant('threecheck')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-plus text-[#f7c631] text-base mb-1"></i>
+                                <div class="text-white font-bold">3-Check</div>
+                                <div class="text-[#989795] text-[10px]">Check 3 times to win</div>
+                            </button>
+                            <button onclick="startVariant('koth')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-crown text-[#e6912c] text-base mb-1"></i>
+                                <div class="text-white font-bold">King of the Hill</div>
+                                <div class="text-[#989795] text-[10px]">Reach center to win</div>
+                            </button>
+                            <button onclick="startVariant('atomic')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-bomb text-[#eb6150] text-base mb-1"></i>
+                                <div class="text-white font-bold">Atomic</div>
+                                <div class="text-[#989795] text-[10px]">Captures explode!</div>
+                            </button>
+                            <button onclick="startVariant('horde')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-chess-pawn text-[#a2b2a6] text-base mb-1"></i>
+                                <div class="text-white font-bold">Horde</div>
+                                <div class="text-[#989795] text-[10px]">36 pawns vs army</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button onclick="startVariant(currentVariant)" class="btn-chess-primary text-white font-bold py-2.5 rounded-lg text-sm w-full mt-auto">
+                        <i class="fa-solid fa-play mr-1.5"></i> Play New Game
+                    </button>
+                </div>
+            </div>
+
+            <!-- PUZZLES VIEW -->
+            <div id="view-puzzles" class="hidden flex-col flex-1 overflow-y-auto">
+                <!-- Header -->
+                <div class="bg-[#262522] px-4 py-3 border-b border-[#1f1e1b] flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-puzzle-piece text-[#f7c631] text-xl"></i>
+                        <div>
+                            <h3 class="text-white font-extrabold text-base leading-tight">Puzzles</h3>
+                            <p id="puzzle-theme" class="text-[11px] text-[#989795]">Daily Puzzle • Tactics</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] uppercase tracking-wider text-[#989795] font-bold">Rating</div>
+                        <div id="puzzle-rating" class="text-[#f7c631] font-mono font-extrabold text-base leading-tight">1452</div>
+                    </div>
+                </div>
+
+                <!-- Live Puzzle Status Banner -->
+                <div id="puzzle-status-banner" class="bg-[#2a2926] px-4 py-2.5 border-b border-[#1f1e1b] flex items-center justify-between text-xs font-semibold">
+                    <span id="puzzle-prompt" class="text-white flex items-center gap-2">
+                        <i class="fa-solid fa-circle-dot text-[#81b64c]"></i> Find the best move!
+                    </span>
+                    <span id="puzzle-streak" class="text-[#f7c631] font-mono flex items-center gap-1">
+                        <i class="fa-solid fa-fire"></i> 0
+                    </span>
+                </div>
+
+                <!-- Mode Selector Grid -->
+                <div class="p-3.5 space-y-3 flex-1">
+                    <div class="bg-[#262522] p-3 rounded-lg border border-[#3a3834] space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span id="puzzle-title" class="text-white font-bold text-sm">Puzzle #1: Mate in 1</span>
+                            <span id="puzzle-diff" class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#81b64c]/20 text-[#81b64c] uppercase">Easy</span>
+                        </div>
+                        <p id="puzzle-desc" class="text-xs text-[#989795]">White to move. Deliver checkmate or win decisive material.</p>
+                        <div class="flex gap-2">
+                            <button onclick="showPuzzleHint()" class="btn-chess-secondary text-white font-semibold py-2 px-3 rounded text-xs flex-1 flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-lightbulb text-[#f7c631]"></i> Hint
+                            </button>
+                            <button onclick="loadNextPuzzle()" class="btn-chess-primary text-white font-bold py-2 px-3 rounded text-xs flex-1 flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-forward"></i> Next Puzzle
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Chess.com Puzzle Sub-Modes -->
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <button onclick="loadPuzzle(0)" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                            <i class="fa-solid fa-calendar-day text-[#81b64c] text-base mb-1"></i>
+                            <div class="text-white font-bold">Daily Puzzle</div>
+                            <div class="text-[#989795] text-[10px]">Curated tactic</div>
+                        </button>
+                        <button onclick="showToast('Puzzle Rush: 3-Min mode ready!')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                            <i class="fa-solid fa-fire text-[#eb6150] text-base mb-1"></i>
+                            <div class="text-white font-bold">Puzzle Rush</div>
+                            <div class="text-[#989795] text-[10px]">Beat the clock</div>
+                        </button>
+                        <button onclick="showToast('Puzzle Battle: Finding opponent...')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                            <i class="fa-solid fa-bolt text-[#f7c631] text-base mb-1"></i>
+                            <div class="text-white font-bold">Puzzle Battle</div>
+                            <div class="text-[#989795] text-[10px]">Head-to-head</div>
+                        </button>
+                        <button onclick="showToast('Custom Puzzles: Filter by theme!')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                            <i class="fa-solid fa-sliders text-[#57b9e6] text-base mb-1"></i>
+                            <div class="text-white font-bold">Custom</div>
+                            <div class="text-[#989795] text-[10px]">By theme &amp; rating</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="p-3 bg-[#262522] border-t border-[#1f1e1b]">
+                    <button onclick="switchMode('play'); initBoard();" class="btn-chess-secondary text-white font-semibold py-2 rounded-lg text-xs w-full">
+                        Back to Live Game
+                    </button>
+                </div>
+            </div>
+
+            <!-- GAME REVIEW VIEW (Chess.com-style Post-Match Analysis) -->
+            <div id="view-review" class="hidden flex-col flex-1 overflow-hidden">
+                <!-- Header -->
+                <div class="bg-[#262522] px-4 py-3 border-b border-[#1f1e1b] flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-star text-[#81b64c] text-lg"></i>
+                        <div>
+                            <h3 class="text-white font-extrabold text-base leading-tight">Game Review</h3>
+                            <p id="review-opening" class="text-[11px] text-[#989795]">Opening: Starting Position</p>
+                        </div>
+                    </div>
+                    <button onclick="exitGameReview()" class="text-[#989795] hover:text-white text-xs font-semibold transition">
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+
+                <!-- Sub-tabs: Report & Moves -->
+                <div class="flex bg-[#262522] border-b border-[#1f1e1b] text-xs font-bold uppercase tracking-wider">
+                    <button id="review-tab-report" onclick="switchReviewTab('report')" class="flex-1 py-2.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] transition">Report</button>
+                    <button id="review-tab-moves" onclick="switchReviewTab('moves')" class="flex-1 py-2.5 text-[#989795] hover:text-white border-b-2 border-transparent transition">Moves</button>
+                </div>
+
+                <!-- Coach Feedback Card -->
+                <div class="p-3 border-b border-[#1f1e1b] bg-[#21201d] flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-full bg-[#3c3a37] border-2 border-[#81b64c] flex items-center justify-center shrink-0 text-white">
+                        <i class="fa-solid fa-chess-king text-[#81b64c]"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="review-move-label" class="text-white font-bold text-sm">Starting Position</span>
+                            <span id="review-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#81b64c]/20 text-[#81b64c] uppercase hidden">Best</span>
+                        </div>
+                        <p id="review-coach-text" class="text-xs text-[#c3c2c1] mt-1 leading-relaxed">
+                            Use the arrows below to step through every move of your game with Coach feedback!
+                        </p>
+                        <div id="review-best-move-box" class="hidden mt-2 bg-[#2a2926] border border-[#81b64c]/40 rounded px-2.5 py-1.5 text-[11px] text-[#81b64c] font-semibold flex items-center gap-1.5">
+                            <i class="fa-solid fa-star"></i>
+                            <span>Best move was <strong id="review-best-move-text" class="text-white font-mono"></strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- REPORT SUB-TAB -->
+                <div id="review-panel-report" class="flex-1 overflow-y-auto p-3 space-y-3">
+                    <!-- Accuracy & Estimated Rating Cards -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="bg-[#262522] rounded-lg p-2.5 text-center border border-[#3a3834]">
+                            <div class="text-[10px] uppercase tracking-wider text-[#989795] font-bold">White Accuracy</div>
+                            <div id="review-acc-white" class="text-white font-mono font-extrabold text-2xl mt-0.5">86.4</div>
+                            <div id="review-rating-white" class="text-[10px] text-[#81b64c] font-semibold mt-0.5">Est. 1350</div>
+                        </div>
+                        <div class="bg-[#262522] rounded-lg p-2.5 text-center border border-[#3a3834]">
+                            <div class="text-[10px] uppercase tracking-wider text-[#989795] font-bold">Black Accuracy</div>
+                            <div id="review-acc-black" class="text-white font-mono font-extrabold text-2xl mt-0.5">78.2</div>
+                            <div id="review-rating-black" class="text-[10px] text-[#989795] font-semibold mt-0.5">Est. 1180</div>
+                        </div>
+                    </div>
+
+                    <!-- Evaluation Graph -->
+                    <div class="bg-[#262522] rounded-lg p-2.5 border border-[#3a3834]">
+                        <div class="text-[10px] uppercase tracking-wider text-[#989795] font-bold mb-1.5">Evaluation Graph</div>
+                        <div id="review-eval-graph" class="h-16 flex items-end gap-[2px] cursor-pointer"></div>
+                    </div>
+
+                    <!-- Classification Breakdown -->
+                    <div class="space-y-1.5 text-xs" id="review-stats"></div>
+                </div>
+
+                <!-- MOVES SUB-TAB -->
+                <div id="review-panel-moves" class="hidden flex-1 overflow-y-auto p-2 space-y-0.5 font-mono text-xs"></div>
+
+                <!-- Playback Controls -->
+                <div class="p-3 bg-[#262522] border-t border-[#1f1e1b] flex items-center justify-center gap-2">
+                    <button onclick="reviewGoTo(0)" class="btn-chess-secondary text-white py-2 px-3 rounded text-xs" title="First move">
+                        <i class="fa-solid fa-backward-fast"></i>
+                    </button>
+                    <button onclick="reviewStep(-1)" class="btn-chess-secondary text-white py-2 px-3 rounded text-xs" title="Previous move">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <button onclick="toggleReviewAutoPlay()" id="review-autoplay-btn" class="btn-chess-primary text-white py-2 px-4 rounded text-xs" title="Auto-play / Pause">
+                        <i class="fa-solid fa-play"></i>
+                    </button>
+                    <button onclick="reviewStep(1)" class="btn-chess-secondary text-white py-2 px-3 rounded text-xs" title="Next move">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                    <button onclick="reviewGoTo(reviewSnapshots.length - 1)" class="btn-chess-secondary text-white py-2 px-3 rounded text-xs" title="Last move">
+                        <i class="fa-solid fa-forward-fast"></i>
+                    </button>
+                </div>
+
+                <div class="p-3 pt-0 bg-[#262522]">
+                    <button onclick="exitGameReview()" class="btn-chess-secondary text-white font-semibold py-2 rounded-lg text-xs w-full">Back to Game</button>
+                </div>
+            </div>
+
+            <!-- WATCH VIEW -->
+            <div id="view-watch" class="hidden flex-col flex-1 overflow-y-auto p-4 space-y-3">
+                <h3 class="text-white font-extrabold text-lg flex items-center gap-2"><i class="fa-solid fa-binoculars text-[#bababa]"></i> Watch Live</h3>
+                <div class="space-y-2.5 text-xs">
+                    <div class="bg-[#262522] p-3 rounded-lg border border-[#3a3834] flex items-center justify-between">
+                        <div>
+                            <div class="text-white font-bold flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span> Titled Tuesday</div>
+                            <div class="text-[#989795] text-[11px]">GM MagnusCarlsen vs GM Hikaru</div>
+                        </div>
+                        <button onclick="showToast('Spectating live board...')" class="bg-[#3c3a37] hover:bg-[#4b4844] text-white px-2.5 py-1 rounded font-semibold">Watch</button>
+                    </div>
+                    <div class="bg-[#262522] p-3 rounded-lg border border-[#3a3834] flex items-center justify-between">
+                        <div>
+                            <div class="text-white font-bold">Speed Chess Championship</div>
+                            <div class="text-[#989795] text-[11px]">Semifinals • Blitz 3|1</div>
+                        </div>
+                        <button onclick="showToast('Loading stream...')" class="bg-[#3c3a37] hover:bg-[#4b4844] text-white px-2.5 py-1 rounded font-semibold">Watch</button>
+                    </div>
+                </div>
+                <button onclick="switchMode('play')" class="btn-chess-secondary text-white font-semibold py-2 rounded-lg text-xs w-full mt-auto">Back to Game</button>
+            </div>
+
+            <!-- NEWS VIEW -->
+            <div id="view-news" class="hidden flex-col flex-1 overflow-y-auto p-4 space-y-3">
+                <h3 class="text-white font-extrabold text-lg flex items-center gap-2"><i class="fa-solid fa-newspaper text-[#bababa]"></i> Chess News</h3>
+                <div class="space-y-2.5 text-xs">
+                    <article onclick="showToast('Opening full article preview...')" class="cursor-pointer bg-[#262522] hover:bg-[#302e2b] p-3 rounded-lg border border-[#3a3834] transition">
+                        <div class="text-[#81b64c] font-bold uppercase text-[10px] mb-1">Top Story</div>
+                        <div class="text-white font-bold text-sm">Record Turnout at Winter Chess Open</div>
+                        <div class="text-[#989795] mt-1">Over 2,400 players compete in this weekend's Swiss tournament.</div>
+                    </article>
+                    <article onclick="showToast('Opening full article preview...')" class="cursor-pointer bg-[#262522] hover:bg-[#302e2b] p-3 rounded-lg border border-[#3a3834] transition">
+                        <div class="text-[#57b9e6] font-bold uppercase text-[10px] mb-1">Analysis</div>
+                        <div class="text-white font-bold text-sm">5 Must-Know Traps in the Italian Game</div>
+                        <div class="text-[#989795] mt-1">Sharpen your opening repertoire with these classic tactical ideas.</div>
+                    </article>
+                </div>
+                <button onclick="switchMode('play')" class="btn-chess-secondary text-white font-semibold py-2 rounded-lg text-xs w-full mt-auto">Back to Game</button>
+            </div>
+
+            <!-- SOCIAL VIEW -->
+            <div id="view-social" class="hidden flex-col flex-1 overflow-y-auto p-4 space-y-3">
+                <h3 class="text-white font-extrabold text-lg flex items-center gap-2"><i class="fa-solid fa-users text-[#bababa]"></i> Social &amp; Clubs</h3>
+                <div class="space-y-2 text-xs">
+                    <div class="bg-[#262522] p-3 rounded-lg border border-[#3a3834] flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#81b64c]"></span>
+                            <div>
+                                <div class="text-white font-bold">AlexChess99</div>
+                                <div class="text-[#989795] text-[11px]">Online • Rapid (1280)</div>
+                            </div>
+                        </div>
+                        <button onclick="showToast('Challenge sent to AlexChess99!')" class="bg-[#81b64c] hover:bg-[#95c85c] text-white px-2.5 py-1 rounded font-bold">Challenge</button>
+                    </div>
+                    <div class="bg-[#262522] p-3 rounded-lg border border-[#3a3834] flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#81b64c]"></span>
+                            <div>
+                                <div class="text-white font-bold">KnightRider_07</div>
+                                <div class="text-[#989795] text-[11px]">In a game • Blitz (1145)</div>
+                            </div>
+                        </div>
+                        <button onclick="showToast('Watching KnightRider_07!')" class="bg-[#3c3a37] hover:bg-[#4b4844] text-white px-2.5 py-1 rounded font-semibold">Watch</button>
+                    </div>
+                </div>
+                <button onclick="switchMode('play')" class="btn-chess-secondary text-white font-semibold py-2 rounded-lg text-xs w-full mt-auto">Back to Game</button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-[#21201d] border border-[#81b64c] text-white text-xs font-semibold px-4 py-3 rounded-lg shadow-2xl transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-[#81b64c]"></i>
+        <span id="toast-msg">Notification</span>
+    </div>
+
+    <script>
+        // --- SVG Chess Pieces (Crisp vector art inspired by Chess.com's Neo set) ---
+        const PIECE_SVGS = {
+            wp: `<svg viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+            wn: `<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18" fill="#fff"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10" fill="#fff"/><path d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z" fill="#000"/><path d="M 15 15.5 A 0.5 1.5 0 1 1 14,15.5 A 0.5 1.5 0 1 1 15 15.5 z" transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)" fill="#000"/></g></svg>`,
+            wb: `<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#fff" stroke-linecap="butt"><path d="M 9,36 C 12.39,35.03 19.11,36.43 22.5,34 C 25.89,36.43 32.61,35.03 36,36 C 36,36 37.65,36.54 39,38 C 38.32,38.97 37.35,38.99 36,38.5 C 32.61,37.53 25.89,38.96 22.5,37.5 C 19.11,38.96 12.39,37.53 9,38.5 C 7.646,38.99 6.677,38.97 6,38 C 7.354,36.06 9,36 9,36 z"/><path d="M 15,32 C 17.5,34.5 27.5,34.5 30,32 C 30.5,30.5 30,30 30,30 C 30,27.5 27.5,26 27.5,26 C 33,24.5 33.5,14.5 22.5,10.5 C 11.5,14.5 12,24.5 17.5,26 C 17.5,26 15,27.5 15,30 C 15,30 14.5,30.5 15,32 z"/><path d="M 25 8 A 2.5 2.5 0 1 1 20,8 A 2.5 2.5 0 1 1 25 8 z"/></g><path d="M 17.5,26 L 27.5,26 M 15,30 L 30,30 M 22.5,15.5 L 22.5,20.5 M 20,18 L 25,18" stroke-linejoin="miter"/></g></svg>`,
+            wr: `<svg viewBox="0 0 45 45"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 9,39 L 36,39 L 36,36 L 9,36 L 9,39 z" stroke-linecap="butt"/><path d="M 12,36 L 12,32 L 33,32 L 33,36 L 12,36 z" stroke-linecap="butt"/><path d="M 11,14 L 11,9 L 15,9 L 15,11 L 20,11 L 20,9 L 25,9 L 25,11 L 30,11 L 30,9 L 34,9 L 34,14" stroke-linecap="butt"/><path d="M 34,14 L 31,17 L 14,17 L 11,14"/><path d="M 31,17 L 31,29.5 L 14,29.5 L 14,17" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 31,29.5 L 32.5,32 L 12.5,32 L 14,29.5"/><path d="M 11,14 L 34,14" fill="none" stroke-linejoin="miter"/></g></svg>`,
+            wq: `<svg viewBox="0 0 45 45"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 8 12 A 2 2 0 1 1 4,12 A 2 2 0 1 1 8 12 z"/><path d="M 24.5 7.5 A 2 2 0 1 1 20.5,7.5 A 2 2 0 1 1 24.5 7.5 z"/><path d="M 41 12 A 2 2 0 1 1 37,12 A 2 2 0 1 1 41 12 z"/><path d="M 16 8.5 A 2 2 0 1 1 12,8.5 A 2 2 0 1 1 16 8.5 z"/><path d="M 33 8.5 A 2 2 0 1 1 29,8.5 A 2 2 0 1 1 33 8.5 z"/><path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38,14 L 31,25 L 31,11 L 25.5,24.5 L 22.5,9.5 L 19.5,24.5 L 14,10.5 L 14,25 L 7,14 L 9,26 z" stroke-linecap="butt"/><path d="M 9,26 C 9,28 10.5,28 11.5,30 C 12.5,31.5 12.5,31 12,33.5 C 10.5,34.5 10.5,36 10.5,36 C 9,37.5 11,38.5 11,38.5 C 17.5,39.5 27.5,39.5 34,38.5 C 34,38.5 35.5,37.5 34,36 C 34,36 34.5,34.5 33,33.5 C 32.5,31 32.5,31.5 33.5,30 C 34.5,28 36,28 36,26 C 27.5,24.5 17.5,24.5 9,26 z" stroke-linecap="butt"/><path d="M 11.5,30 C 15,29 30,29 33.5,30" fill="none"/><path d="M 12,33.5 C 18,32.5 27,32.5 33,33.5" fill="none"/></g></svg>`,
+            wk: `<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22.5,11.63 L 22.5,6" stroke-linejoin="miter"/><path d="M 20,8 L 25,8" stroke-linejoin="miter"/><path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 25.5,14.5 24.5,12 22.5,12 C 20.5,12 19.5,14.5 19.5,14.5 C 18,17.5 22.5,25 22.5,25" fill="#fff" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 11.5,37 C 17,40.5 27,40.5 32.5,37 L 32.5,30 C 32.5,30 41.5,25.5 38.5,19.5 C 34.5,13 25,16 22.5,23.5 L 22.5,27 L 22.5,23.5 C 19,16 9.5,13 6.5,19.5 C 3.5,25.5 11.5,29.5 11.5,29.5 L 11.5,37 z" fill="#fff"/><path d="M 11.5,30 C 17,27 27,27 32.5,30"/><path d="M 11.5,33.5 C 17,30.5 27,30.5 32.5,33.5"/><path d="M 11.5,37 C 17,34 27,34 32.5,37"/></g></svg>`,
+            bp: `<svg viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#2c2b29" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+            bn: `<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18" fill="#2c2b29"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10" fill="#2c2b29"/><path d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z" fill="#ececec" stroke="#ececec"/><path d="M 15 15.5 A 0.5 1.5 0 1 1 14,15.5 A 0.5 1.5 0 1 1 15 15.5 z" transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)" fill="#ececec" stroke="#ececec"/><path d="M 24.55,10.4 L 24.1,11.85 L 24.6,12 C 27.75,13 30.25,14.49 32.5,18.75 C 34.75,23.01 35.75,29.06 35.25,39 L 35.2,39.5 L 37.45,39.5 L 37.5,39 C 38,28.94 36.62,22.15 34.25,17.66 C 31.88,13.17 28.46,11.02 25.06,10.5 L 24.55,10.4 z" fill="#ececec" stroke="none"/></g></svg>`,
+            bb: `<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#2c2b29" stroke-linecap="butt"><path d="M 9,36 C 12.39,35.03 19.11,36.43 22.5,34 C 25.89,36.43 32.61,35.03 36,36 C 36,36 37.65,36.54 39,38 C 38.32,38.97 37.35,38.99 36,38.5 C 32.61,37.53 25.89,38.96 22.5,37.5 C 19.11,38.96 12.39,37.53 9,38.5 C 7.646,38.99 6.677,38.97 6,38 C 7.354,36.06 9,36 9,36 z"/><path d="M 15,32 C 17.5,34.5 27.5,34.5 30,32 C 30.5,30.5 30,30 30,30 C 30,27.5 27.5,26 27.5,26 C 33,24.5 33.5,14.5 22.5,10.5 C 11.5,14.5 12,24.5 17.5,26 C 17.5,26 15,27.5 15,30 C 15,30 14.5,30.5 15,32 z"/><path d="M 25 8 A 2.5 2.5 0 1 1 20,8 A 2.5 2.5 0 1 1 25 8 z"/></g><path d="M 17.5,26 L 27.5,26 M 15,30 L 30,30 M 22.5,15.5 L 22.5,20.5 M 20,18 L 25,18" stroke="#ececec" stroke-linejoin="miter"/></g></svg>`,
+            br: `<svg viewBox="0 0 45 45"><g fill="#2c2b29" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 9,39 L 36,39 L 36,36 L 9,36 L 9,39 z" stroke-linecap="butt"/><path d="M 12.5,32 L 14,29.5 L 31,29.5 L 32.5,32 L 12.5,32 z" stroke-linecap="butt"/><path d="M 12,36 L 12,32 L 33,32 L 33,36 L 12,36 z" stroke-linecap="butt"/><path d="M 14,29.5 L 14,16.5 L 31,16.5 L 31,29.5 L 14,29.5 z" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 14,16.5 L 11,14 L 34,14 L 31,16.5 L 14,16.5 z" stroke-linecap="butt"/><path d="M 11,14 L 11,9 L 15,9 L 15,11 L 20,11 L 20,9 L 25,9 L 25,11 L 30,11 L 30,9 L 34,9 L 34,14 L 11,14 z" stroke-linecap="butt"/><path d="M 12,35.5 L 33,35.5 M 13,31.5 L 32,31.5 M 14,29.5 L 31,29.5 M 14,16.5 L 31,16.5 M 11,14 L 34,14" fill="none" stroke="#ececec" stroke-width="1" stroke-linejoin="miter"/></g></svg>`,
+            bq: `<svg viewBox="0 0 45 45"><g fill="#2c2b29" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g stroke="none"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/></g><path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38.5,13.5 L 31,25 L 30.7,10.9 L 25.5,24.5 L 22.5,10 L 19.5,24.5 L 14.3,10.9 L 14,25 L 6.5,13.5 L 9,26 z" stroke-linecap="butt"/><path d="M 9,26 C 9,28 10.5,28 11.5,30 C 12.5,31.5 12.5,31 12,33.5 C 10.5,34.5 10.5,36 10.5,36 C 9,37.5 11,38.5 11,38.5 C 17.5,39.5 27.5,39.5 34,38.5 C 34,38.5 35.5,37.5 34,36 C 34,36 34.5,34.5 33,33.5 C 32.5,31 32.5,31.5 33.5,30 C 34.5,28 36,28 36,26 C 27.5,24.5 17.5,24.5 9,26 z" stroke-linecap="butt"/><path d="M 11,38.5 A 35,35 1 0 0 34,38.5" fill="none" stroke-linecap="butt"/><path d="M 11,29 A 35,35 1 0 1 34,29 M 12.5,31.5 L 32.5,31.5 M 11.5,34.5 A 35,35 1 0 0 33.5,34.5" fill="none" stroke="#ececec" stroke-width="1"/></g></svg>`,
+            bk: `<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22.5,11.63 L 22.5,6" stroke-linejoin="miter"/><path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 25.5,14.5 24.5,12 22.5,12 C 20.5,12 19.5,14.5 19.5,14.5 C 18,17.5 22.5,25 22.5,25" fill="#2c2b29" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M 11.5,37 C 17,40.5 27,40.5 32.5,37 L 32.5,30 C 32.5,30 41.5,25.5 38.5,19.5 C 34.5,13 25,16 22.5,23.5 L 22.5,27 L 22.5,23.5 C 19,16 9.5,13 6.5,19.5 C 3.5,25.5 11.5,29.5 11.5,29.5 L 11.5,37 z" fill="#2c2b29"/><path d="M 20,8 L 25,8" stroke-linejoin="miter"/><path d="M 32,29.5 C 32,29.5 40.5,25.5 38.03,19.85 C 34.15,14 25,18 22.5,24.5 L 22.5,26.6 L 22.5,24.5 C 20,18 9.906,14 6.997,19.85 C 4.5,25.5 11.85,28.85 11.85,28.85" stroke="#ececec"/><path d="M 11.5,30 C 17,27 27,27 32.5,30 M 11.5,33.5 C 17,30.5 27,30.5 32.5,33.5 M 11.5,37 C 17,34 27,34 32.5,37" stroke="#ececec"/></g></svg>`
+        };
+
+        const FILES = ['a','b','c','d','e','f','g','h'];
+        const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+        // --- Game State ---
+        let board = [];
+        let turn = 'w';
+        let selectedSq = null;
+        let legalMoves = [];
+        let lastMove = null;
+        let moveHistory = [];
+        let stateStack = [];
+        let captured = { w: [], b: [] };
+        let flipped = false;
+        let gameOver = false;
+        let soundEnabled = true;
+        let whiteTime = 600, blackTime = 600;
+        let selectedTimeControl = 600;
+        let currentVariant = 'standard';
+        let checkCounts = { w: 0, b: 0 };
+        let timerInterval = null;
+        let audioCtx = null;
+
+        // --- Synthesized Chess Sound Effects (No external files needed) ---
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+                if (type === 'move') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(100, now + 0.08);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now); osc.stop(now + 0.08);
+                } else if (type === 'capture') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.exponentialRampToValueAtTime(50, now + 0.12);
+                    gain.gain.setValueAtTime(0.28, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now); osc.stop(now + 0.12);
+                } else if (type === 'check') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.setValueAtTime(660, now + 0.07);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now); osc.stop(now + 0.2);
+                }
+            } catch (e) {}
+        }
+
+        function initBoard() {
+            const backRank = currentVariant === 'chess960'
+                ? generateChess960Rank()
+                : ['r','n','b','q','k','b','n','r'];
+
+            if (currentVariant === 'horde') {
+                board = [
+                    ['br','bn','bb','bq','bk','bb','bn','br'],
+                    ['bp','bp','bp','bp','bp','bp','bp','bp'],
+                    [null,null,null,null,null,null,null,null],
+                    [null,'wp','wp',null,null,'wp','wp',null],
+                    ['wp','wp','wp','wp','wp','wp','wp','wp'],
+                    ['wp','wp','wp','wp','wp','wp','wp','wp'],
+                    ['wp','wp','wp','wp','wp','wp','wp','wp'],
+                    ['wp','wp','wp','wp','wp','wp','wp','wp']
+                ];
+            } else {
+                board = [
+                    backRank.map(p => 'b' + p),
+                    ['bp','bp','bp','bp','bp','bp','bp','bp'],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    ['wp','wp','wp','wp','wp','wp','wp','wp'],
+                    backRank.map(p => 'w' + p)
+                ];
+            }
+            turn = 'w';
+            selectedSq = null;
+            legalMoves = [];
+            lastMove = null;
+            moveHistory = [];
+            stateStack = [];
+            captured = { w: [], b: [] };
+            checkCounts = { w: 0, b: 0 };
+            gameOver = false;
+            whiteTime = selectedTimeControl;
+            blackTime = selectedTimeControl;
+            const variantLabels = {
+                standard: 'Standard',
+                chess960: 'Chess960',
+                threecheck: '3-Check',
+                koth: 'King of the Hill',
+                atomic: 'Atomic',
+                horde: 'Horde'
+            };
+            const nameEl = document.getElementById('active-variant-name');
+            if (nameEl) nameEl.textContent = variantLabels[currentVariant] || 'Standard';
+            updateVariantExtraUI();
+            document.getElementById('game-over-modal').classList.add('hidden');
+            updateClocksUI();
+            startTimer();
+            renderBoard();
+            updateUI();
+        }
+
+        function generateChess960Rank() {
+            const rank = Array(8).fill(null);
+            // Place bishops on opposite colors
+            const evenSquares = [0, 2, 4, 6];
+            const oddSquares = [1, 3, 5, 7];
+            rank[evenSquares[Math.floor(Math.random() * 4)]] = 'b';
+            rank[oddSquares[Math.floor(Math.random() * 4)]] = 'b';
+            const empty = () => rank.map((v, i) => v === null ? i : -1).filter(i => i !== -1);
+            // Place Queen
+            let e = empty();
+            rank[e[Math.floor(Math.random() * e.length)]] = 'q';
+            // Place two Knights
+            for (let k = 0; k < 2; k++) {
+                e = empty();
+                rank[e[Math.floor(Math.random() * e.length)]] = 'n';
+            }
+            // Place Rook, King, Rook in remaining 3 squares
+            e = empty();
+            rank[e[0]] = 'r';
+            rank[e[1]] = 'k';
+            rank[e[2]] = 'r';
+            return rank;
+        }
+
+        function updateVariantExtraUI() {
+            const el = document.getElementById('variant-status-extra');
+            if (!el) return;
+            if (currentVariant === 'threecheck') {
+                el.textContent = `Checks — W: ${checkCounts.w}/3 | B: ${checkCounts.b}/3`;
+            } else if (currentVariant === 'koth') {
+                el.textContent = 'Reach d4/e4/d5/e5!';
+            } else if (currentVariant === 'atomic') {
+                el.textContent = 'Captures explode 3×3';
+            } else if (currentVariant === 'horde') {
+                el.textContent = 'White: 36 Pawns';
+            } else {
+                el.textContent = '';
+            }
+        }
+
+        function switchPlayTab(tab) {
+            const gamePanel = document.getElementById('play-panel-game');
+            const varPanel = document.getElementById('play-panel-variants');
+            const gameBtn = document.getElementById('play-tab-game');
+            const varBtn = document.getElementById('play-tab-variants');
+            if (!gamePanel || !varPanel) return;
+            if (tab === 'variants') {
+                gamePanel.classList.add('hidden');
+                varPanel.classList.remove('hidden');
+                varPanel.classList.add('flex');
+                varBtn.className = 'flex-1 py-3.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] flex items-center justify-center gap-1.5 transition';
+                gameBtn.className = 'flex-1 py-3.5 text-[#989795] hover:text-white border-b-2 border-transparent transition flex items-center justify-center gap-1.5';
+            } else {
+                varPanel.classList.add('hidden');
+                varPanel.classList.remove('flex');
+                gamePanel.classList.remove('hidden');
+                gameBtn.className = 'flex-1 py-3.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] flex items-center justify-center gap-1.5 transition';
+                varBtn.className = 'flex-1 py-3.5 text-[#989795] hover:text-white border-b-2 border-transparent transition flex items-center justify-center gap-1.5';
+            }
+        }
+        window.switchPlayTab = switchPlayTab;
+
+        function setTimeControl(seconds, btnEl) {
+            selectedTimeControl = seconds;
+            document.querySelectorAll('.tc-btn').forEach(b => {
+                b.className = 'tc-btn bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] text-[#d3d2d1] py-2 rounded font-bold transition';
+            });
+            if (btnEl) {
+                btnEl.className = 'tc-btn bg-[#302e2b] border border-[#81b64c] text-white py-2 rounded font-bold transition';
+            }
+            whiteTime = seconds;
+            blackTime = seconds;
+            updateClocksUI();
+        }
+        window.setTimeControl = setTimeControl;
+
+        function startVariant(variant) {
+            currentVariant = variant;
+            puzzleModeActive = false;
+            switchMode('play');
+            switchPlayTab('game');
+            initBoard();
+            showToast(`Started ${document.getElementById('active-variant-name').textContent}!`);
+        }
+        window.startVariant = startVariant;
+
+        // --- Clock & Timer Helpers ---
+        function formatTime(sec) {
+            const s = Math.max(0, Math.floor(sec));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${m}:${r.toString().padStart(2, '0')}`;
+        }
+
+        function updateClocksUI() {
+            const wEl = document.getElementById('clock-white');
+            const bEl = document.getElementById('clock-black');
+            if (wEl) wEl.textContent = formatTime(whiteTime);
+            if (bEl) bEl.textContent = formatTime(blackTime);
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (gameOver || puzzleModeActive) return;
+                if (turn === 'w') {
+                    whiteTime = Math.max(0, whiteTime - 1);
+                    if (whiteTime === 0) {
+                        endGame('Black Won!', 'on Time', '⏱️');
+                    }
+                } else {
+                    blackTime = Math.max(0, blackTime - 1);
+                    if (blackTime === 0) {
+                        endGame('White Won!', 'on Time', '⏱️');
+                    }
+                }
+                updateClocksUI();
+            }, 1000);
+        }
+
+        // --- Chess Rules & Move Generation Helpers ---
+        function inBounds(r, c) {
+            return r >= 0 && r < 8 && c >= 0 && c < 8;
+        }
+
+        function findKing(b, color) {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (b[r][c] === color + 'k') return { r, c };
+                }
+            }
+            return null;
+        }
+
+        function getPseudoMoves(b, r, c) {
+            const piece = b[r][c];
+            if (!piece) return [];
+            const color = piece[0];
+            const type = piece[1];
+            const moves = [];
+            const push = (nr, nc) => {
+                if (!inBounds(nr, nc)) return false;
+                if (!b[nr][nc]) {
+                    moves.push({ r: nr, c: nc });
+                    return true;
+                }
+                if (b[nr][nc][0] !== color) {
+                    moves.push({ r: nr, c: nc });
+                }
+                return false;
+            };
+
+            if (type === 'p') {
+                const dir = color === 'w' ? -1 : 1;
+                const startRow = color === 'w' ? 6 : 1;
+                if (inBounds(r + dir, c) && !b[r + dir][c]) {
+                    moves.push({ r: r + dir, c });
+                    if (r === startRow && inBounds(r + 2 * dir, c) && !b[r + 2 * dir][c]) {
+                        moves.push({ r: r + 2 * dir, c });
+                    }
+                }
+                for (const dc of [-1, 1]) {
+                    const nr = r + dir, nc = c + dc;
+                    if (inBounds(nr, nc) && b[nr][nc] && b[nr][nc][0] !== color) {
+                        moves.push({ r: nr, c: nc });
+                    }
+                }
+            } else if (type === 'n') {
+                const deltas = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+                for (const [dr, dc] of deltas) push(r + dr, c + dc);
+            } else if (type === 'b' || type === 'r' || type === 'q') {
+                const dirs = [];
+                if (type === 'b' || type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+                if (type === 'r' || type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+                for (const [dr, dc] of dirs) {
+                    let nr = r + dr, nc = c + dc;
+                    while (push(nr, nc)) {
+                        nr += dr;
+                        nc += dc;
+                    }
+                }
+            } else if (type === 'k') {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        if (dr === 0 && dc === 0) continue;
+                        push(r + dr, c + dc);
+                    }
+                }
+            }
+            return moves;
+        }
+
+        function isSquareAttacked(b, tr, tc, byColor) {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = b[r][c];
+                    if (p && p[0] === byColor) {
+                        if (p[1] === 'p') {
+                            const dir = byColor === 'w' ? -1 : 1;
+                            if (r + dir === tr && (c - 1 === tc || c + 1 === tc)) return true;
+                        } else {
+                            const pm = getPseudoMoves(b, r, c);
+                            if (pm.some(m => m.r === tr && m.c === tc)) return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function isInCheck(b, color) {
+            const king = findKing(b, color);
+            if (!king) return false;
+            return isSquareAttacked(b, king.r, king.c, color === 'w' ? 'b' : 'w');
+        }
+
+        // Variants where standard "must resolve check" rules apply (White in Horde has no king)
+        function requiresCheckResolution(color) {
+            if (currentVariant === 'atomic') return false;
+            if (currentVariant === 'horde' && color === 'w') return false;
+            return true;
+        }
+
+        function getLegalMoves(r, c) {
+            const piece = board[r][c];
+            if (!piece || piece[0] !== turn) return [];
+            const mustEscapeCheck = requiresCheckResolution(turn);
+            return getPseudoMoves(board, r, c).filter(m => {
+                // Atomic: Kings cannot capture any piece
+                if (currentVariant === 'atomic' && piece[1] === 'k' && board[m.r][m.c]) {
+                    return false;
+                }
+                const copy = board.map(row => [...row]);
+                const isCapture = !!copy[m.r][m.c];
+                copy[m.r][m.c] = copy[r][c];
+                copy[r][c] = null;
+
+                // Atomic: Simulate explosion and disallow blowing up your own king
+                if (currentVariant === 'atomic' && isCapture) {
+                    copy[m.r][m.c] = null;
+                    for (let dr = -1; dr <= 1; dr++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            const nr = m.r + dr, nc = m.c + dc;
+                            if (inBounds(nr, nc) && copy[nr][nc] && copy[nr][nc][1] !== 'p') {
+                                copy[nr][nc] = null;
+                            }
+                        }
+                    }
+                    if (!findKing(copy, turn)) return false;
+                    // Winning explosion against opponent king is legal
+                    const opp = turn === 'w' ? 'b' : 'w';
+                    if (!findKing(copy, opp)) return true;
+                    return true;
+                }
+
+                if (mustEscapeCheck) {
+                    return !isInCheck(copy, turn);
+                }
+                return true;
+            });
+        }
+
+        function hasAnyLegalMove(color) {
+            const savedTurn = turn;
+            turn = color;
+            let found = false;
+            for (let r = 0; r < 8 && !found; r++) {
+                for (let c = 0; c < 8 && !found; c++) {
+                    if (board[r][c] && board[r][c][0] === color) {
+                        if (getLegalMoves(r, c).length > 0) found = true;
+                    }
+                }
+            }
+            turn = savedTurn;
+            return found;
+        }
+
+        function makeMove(fromR, fromC, toR, toC) {
+            stateStack.push({
+                board: board.map(row => [...row]),
+                turn,
+                lastMove,
+                captured: { w: [...captured.w], b: [...captured.b] },
+                moveHistory: [...moveHistory]
+            });
+
+            const piece = board[fromR][fromC];
+            const target = board[toR][toC];
+            const isCapture = !!target;
+
+            if (target) {
+                captured[turn].push(target);
+            }
+
+            board[toR][toC] = piece;
+            board[fromR][fromC] = null;
+
+            // Atomic Chess explosion on capture
+            if (currentVariant === 'atomic' && isCapture) {
+                board[toR][toC] = null;
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        const nr = toR + dr, nc = toC + dc;
+                        if (inBounds(nr, nc) && board[nr][nc] && board[nr][nc][1] !== 'p') {
+                            if (board[nr][nc][1] === 'k') {
+                                endGame(turn === 'w' ? 'White Won!' : 'Black Won!', 'by Atomic Explosion!', '💥');
+                            }
+                            board[nr][nc] = null;
+                        }
+                    }
+                }
+            }
+
+            // Auto-promotion to Queen
+            if (piece[1] === 'p' && (toR === 0 || toR === 7) && board[toR][toC]) {
+                board[toR][toC] = piece[0] + 'q';
+            }
+
+            const moverColor = turn;
+            const moveStr = `${piece[1] === 'p' ? '' : piece[1].toUpperCase()}${isCapture ? (piece[1] === 'p' ? FILES[fromC] : '') + 'x' : ''}${FILES[toC]}${8 - toR}`;
+            lastMove = { fromR, fromC, toR, toC };
+            turn = turn === 'w' ? 'b' : 'w';
+
+            // Horde win condition: Black wins by eliminating all of White's pawns/pieces
+            if (currentVariant === 'horde') {
+                const whitePiecesLeft = board.flat().filter(p => p && p[0] === 'w').length;
+                if (whitePiecesLeft === 0) {
+                    endGame('Black Won!', 'All Horde pieces captured!', '♟️');
+                }
+            }
+
+            const inCheck = isInCheck(board, turn);
+            moveHistory.push(moveStr + (inCheck ? '+' : ''));
+
+            // Three-Check variant tracking
+            if (currentVariant === 'threecheck' && inCheck) {
+                checkCounts[moverColor]++;
+                updateVariantExtraUI();
+                if (checkCounts[moverColor] >= 3) {
+                    endGame(moverColor === 'w' ? 'White Won!' : 'Black Won!', 'by 3 Checks!', '⚡');
+                }
+            }
+
+            // King of the Hill variant win condition
+            if (currentVariant === 'koth' && piece[1] === 'k' && toR >= 3 && toR <= 4 && toC >= 3 && toC <= 4) {
+                endGame(moverColor === 'w' ? 'White Won!' : 'Black Won!', 'King of the Hill!', '👑');
+            }
+
+            selectedSq = null;
+            legalMoves = [];
+
+            if (inCheck) playSound('check');
+            else if (isCapture) playSound('capture');
+            else playSound('move');
+
+            if (!gameOver && !hasAnyLegalMove(turn)) {
+                if (inCheck) {
+                    const winner = turn === 'w' ? 'Black Won!' : 'White Won!';
+                    endGame(winner, 'by Checkmate', '🏆');
+                } else {
+                    endGame('Draw!', 'by Stalemate', '🤝');
+                }
+            }
+
+            renderBoard();
+            updateUI();
+
+            // Trigger AI Move if playing bot
+            if (!gameOver && turn === 'b' && document.getElementById('ai-toggle').value === 'on') {
+                setTimeout(makeAIMove, 450);
+            }
+        }
+
+        function makeAIMove() {
+            if (gameOver || turn !== 'b') return;
+            const allMoves = [];
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (board[r][c] && board[r][c][0] === 'b') {
+                        const moves = getLegalMoves(r, c);
+                        for (const m of moves) {
+                            let score = Math.random() * 0.5;
+                            const target = board[m.r][m.c];
+                            if (target) score += PIECE_VALUES[target[1]] * 10;
+                            // Slight bonus for central control
+                            if (m.r >= 3 && m.r <= 4 && m.c >= 3 && m.c <= 4) score += 1.2;
+                            allMoves.push({ fromR: r, fromC: c, toR: m.r, toC: m.c, score });
+                        }
+                    }
+                }
+            }
+            if (allMoves.length === 0) return;
+            allMoves.sort((a, b) => b.score - a.score);
+            const best = allMoves[0];
+            makeMove(best.fromR, best.fromC, best.toR, best.toC);
+        }
+
+        // --- Rendering ---
+        function renderBoard() {
+            const container = document.getElementById('chessboard');
+            container.innerHTML = '';
+            const checkKing = isInCheck(board, turn) ? findKing(board, turn) : null;
+
+            for (let i = 0; i < 8; i++) {
+                for (let j = 0; j < 8; j++) {
+                    const r = flipped ? 7 - i : i;
+                    const c = flipped ? 7 - j : j;
+                    const isLight = (r + c) % 2 === 0;
+                    const sq = document.createElement('div');
+                    sq.className = `relative flex items-center justify-center ${isLight ? 'sq-light' : 'sq-dark'}`;
+
+                    if (lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) {
+                        sq.classList.add('last-move');
+                    }
+                    if (selectedSq && selectedSq.r === r && selectedSq.c === c) {
+                        sq.classList.add('selected');
+                    }
+                    if (checkKing && checkKing.r === r && checkKing.c === c) {
+                        sq.classList.add('sq-check');
+                    }
+                    // Highlight the golden Hill squares in King of the Hill
+                    if (currentVariant === 'koth' && r >= 3 && r <= 4 && c >= 3 && c <= 4) {
+                        sq.classList.add('sq-koth-hill');
+                    }
+
+                    // Coordinate Labels
+                    if (j === 0) {
+                        const rankLabel = document.createElement('span');
+                        rankLabel.className = 'absolute top-0.5 left-1 text-[10px] font-bold opacity-80 pointer-events-none';
+                        rankLabel.textContent = 8 - r;
+                        sq.appendChild(rankLabel);
+                    }
+                    if (i === 7) {
+                        const fileLabel = document.createElement('span');
+                        fileLabel.className = 'absolute bottom-0.5 right-1 text-[10px] font-bold opacity-80 pointer-events-none';
+                        fileLabel.textContent = FILES[c];
+                        sq.appendChild(fileLabel);
+                    }
+
+                    // Piece SVG
+                    const piece = board[r][c];
+                    if (piece) {
+                        const pDiv = document.createElement('div');
+                        pDiv.className = 'chess-piece';
+                        pDiv.innerHTML = PIECE_SVGS[piece];
+                        sq.appendChild(pDiv);
+                    }
+
+                    // Legal Move Dots
+                    const isLegal = legalMoves.some(m => m.r === r && m.c === c);
+                    if (isLegal) {
+                        const indicator = document.createElement('div');
+                        indicator.className = piece ? 'legal-capture-ring' : 'legal-dot';
+                        sq.appendChild(indicator);
+                    }
+
+                    // On-board move classification badge during Game Review
+                    if (typeof reviewCurrentBadge !== 'undefined' && reviewCurrentBadge && lastMove && lastMove.toR === r && lastMove.toC === c) {
+                        const bEl = document.createElement('span');
+                        bEl.className = 'absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black text-white shadow-md z-30 border border-[#1f1e1b]';
+                        bEl.style.backgroundColor = reviewCurrentBadge.color;
+                        bEl.textContent = reviewCurrentBadge.symbol;
+                        sq.appendChild(bEl);
+                    }
+
+                    sq.addEventListener('click', () => handleSquareClick(r, c));
+                    container.appendChild(sq);
+                }
+            }
+
+            // Draw Best Move arrow on board during Game Review
+            if (typeof reviewBestMoveArrow !== 'undefined' && reviewBestMoveArrow) {
+                const { fromR, fromC, toR, toC } = reviewBestMoveArrow;
+                const x1 = ((flipped ? 7 - fromC : fromC) + 0.5) * 12.5;
+                const y1 = ((flipped ? 7 - fromR : fromR) + 0.5) * 12.5;
+                const x2 = ((flipped ? 7 - toC : toC) + 0.5) * 12.5;
+                const y2 = ((flipped ? 7 - toR : toR) + 0.5) * 12.5;
+
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('viewBox', '0 0 100 100');
+                svg.setAttribute('class', 'absolute inset-0 w-full h-full pointer-events-none z-20');
+                svg.innerHTML = `
+                    <defs>
+                        <marker id="best-move-arrowhead" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+                            <polygon points="0 0, 4 2, 0 4" fill="rgba(129, 182, 76, 0.9)" />
+                        </marker>
+                    </defs>
+                    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+                          stroke="rgba(129, 182, 76, 0.85)" stroke-width="2.6" stroke-linecap="round"
+                          marker-end="url(#best-move-arrowhead)" />
+                `;
+                container.appendChild(svg);
+            }
+        }
+
+        function flipBoard() {
+            flipped = !flipped;
+            renderBoard();
+        }
+
+        function resignGame() {
+            if (gameOver) return;
+            endGame('Black Won!', 'by Resignation', '🏳️');
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-btn').innerHTML = soundEnabled
+                ? '<i class="fa-solid fa-volume-high"></i> <span>Sound: On</span>'
+                : '<i class="fa-solid fa-volume-xmark"></i> <span>Sound: Off</span>';
+        }
+
+        function switchMode(mode) {
+            const views = ['play', 'puzzles', 'learn', 'watch', 'news', 'social', 'review'];
+            views.forEach(v => {
+                const panel = document.getElementById('view-' + v);
+                const btn = document.getElementById('nav-' + v);
+                if (panel) {
+                    if (v === mode) {
+                        panel.classList.remove('hidden');
+                        panel.classList.add('flex');
+                    } else {
+                        panel.classList.add('hidden');
+                        panel.classList.remove('flex');
+                    }
+                }
+                if (btn) {
+                    if (v === mode) {
+                        btn.classList.add('text-white', 'bg-[#1f1e1b]', 'border-[#81b64c]');
+                        btn.classList.remove('text-[#c3c2c1]', 'border-transparent');
+                    } else {
+                        btn.classList.remove('text-white', 'bg-[#1f1e1b]', 'border-[#81b64c]');
+                        btn.classList.add('text-[#c3c2c1]', 'border-transparent');
+                    }
+                }
+            });
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            t.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => t.classList.add('translate-y-20', 'opacity-0'), 2800);
+        }
+
+        // --- Interactive Chess.com Puzzles Engine ---
+        const PUZZLES = [
+            {
+                title: "Puzzle #1: Scholar's Mate Finish",
+                theme: "Daily Puzzle • Mate in 1",
+                diff: "Easy",
+                rating: 1120,
+                desc: "White to move. Deliver immediate checkmate on f7!",
+                hint: "Move your Queen from h5 to capture the pawn on f7.",
+                turn: 'w',
+                solution: { fromR: 3, fromC: 7, toR: 1, toC: 5 }, // Qh5xf7#
+                board: [
+                    ['br',null,'bb','bq','bk',null,'bn','br'],
+                    ['bp','bp','bp','bp',null,'bp','bp','bp'],
+                    [null,null,'bn',null,null,null,null,null],
+                    [null,null,null,null,'bp',null,null,'wq'],
+                    [null,null,'wb',null,'wp',null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    ['wp','wp','wp','wp',null,'wp','wp','wp'],
+                    ['wr','wn','wb',null,'wk',null,'wn','wr']
+                ]
+            },
+            {
+                title: "Puzzle #2: Back Rank Mate",
+                theme: "Tactics • Mate in 1",
+                diff: "Easy",
+                rating: 1250,
+                desc: "Black's king is trapped behind its pawns. Deliver checkmate on the back rank!",
+                hint: "Move your Rook from e1 to e8.",
+                turn: 'w',
+                solution: { fromR: 7, fromC: 4, toR: 0, toC: 4 }, // Re1-e8#
+                board: [
+                    [null,null,null,null,null,null,'bk',null],
+                    [null,null,null,null,null,'bp','bp','bp'],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,'wp','wp','wp'],
+                    [null,null,null,null,'wr',null,'wk',null]
+                ]
+            },
+            {
+                title: "Puzzle #3: Queen Back Rank Mate",
+                theme: "Tactics • Mate in 1",
+                diff: "Easy",
+                rating: 1320,
+                desc: "White to move. Use your Queen to deliver checkmate on the 8th rank!",
+                hint: "Move your Queen from d1 to d8.",
+                turn: 'w',
+                solution: { fromR: 7, fromC: 3, toR: 0, toC: 3 }, // Qd1-d8#
+                board: [
+                    [null,null,null,null,null,null,'bk',null],
+                    [null,null,null,null,null,'bp','bp','bp'],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,'wp','wp','wp'],
+                    [null,null,null,'wq',null,null,'wk',null]
+                ]
+            }
+        ];
+
+        let activePuzzleIndex = 0;
+        let puzzleModeActive = false;
+        let puzzleRating = 1452;
+        let puzzleStreak = 0;
+
+        function loadPuzzle(idx) {
+            const p = PUZZLES[idx % PUZZLES.length];
+            activePuzzleIndex = idx % PUZZLES.length;
+            puzzleModeActive = true;
+            board = p.board.map(row => [...row]);
+            turn = p.turn;
+            selectedSq = null;
+            legalMoves = [];
+            lastMove = null;
+            gameOver = false;
+            document.getElementById('puzzle-title').textContent = p.title;
+            document.getElementById('puzzle-theme').textContent = p.theme;
+            document.getElementById('puzzle-diff').textContent = p.diff;
+            document.getElementById('puzzle-desc').textContent = p.desc;
+            document.getElementById('puzzle-prompt').innerHTML = '<i class="fa-solid fa-circle-dot text-[#81b64c]"></i> Find the best move!';
+            document.getElementById('game-over-modal').classList.add('hidden');
+            renderBoard();
+            updateUI();
+        }
+
+        function loadNextPuzzle() {
+            loadPuzzle(activePuzzleIndex + 1);
+            showToast('Loaded next puzzle!');
+        }
+
+        function showPuzzleHint() {
+            const p = PUZZLES[activePuzzleIndex];
+            showToast('Hint: ' + p.hint);
+        }
+
+        // Hook into switchMode to auto-load puzzle when opening Puzzles tab
+        const _origSwitchMode = switchMode;
+        switchMode = function(mode) {
+            _origSwitchMode(mode);
+            if (mode === 'puzzles') {
+                loadPuzzle(activePuzzleIndex);
+            } else {
+                puzzleModeActive = false;
+            }
+        };
+
+        // --- Chess.com-style Game Review Engine ---
+        let reviewSnapshots = [];
+        let reviewIndex = 0;
+        let reviewAutoTimer = null;
+        let reviewPlaying = false;
+        let reviewBestMoveArrow = null;
+        let reviewCurrentBadge = null;
+
+        function computeEvalScore(posBoard) {
+            let score = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = posBoard[r][c];
+                    if (p) score += (p[0] === 'w' ? 1 : -1) * (PIECE_VALUES[p[1]] || 0);
+                }
+            }
+            return score;
+        }
+
+        function updateEvalBar(score) {
+            const barWhite = document.getElementById('eval-bar-white');
+            const barText = document.getElementById('eval-bar-text');
+            if (!barWhite || !barText) return;
+            const clamped = Math.max(-10, Math.min(10, score));
+            const pct = 50 + (clamped / 10) * 45;
+            barWhite.style.height = `${pct}%`;
+            barText.textContent = `${score > 0 ? '+' : ''}${score.toFixed(1)}`;
+            barText.className = `absolute inset-x-0 text-center text-[9px] font-bold font-mono pointer-events-none ${score >= 0 ? 'bottom-1 text-[#262421]' : 'top-1 text-white'}`;
+        }
+
+        function switchReviewTab(tab) {
+            const reportPanel = document.getElementById('review-panel-report');
+            const movesPanel = document.getElementById('review-panel-moves');
+            const reportBtn = document.getElementById('review-tab-report');
+            const movesBtn = document.getElementById('review-tab-moves');
+            if (!reportPanel || !movesPanel) return;
+            if (tab === 'report') {
+                reportPanel.classList.remove('hidden');
+                movesPanel.classList.add('hidden');
+                reportBtn.className = 'flex-1 py-2.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] transition';
+                movesBtn.className = 'flex-1 py-2.5 text-[#989795] hover:text-white border-b-2 border-transparent transition';
+            } else {
+                reportPanel.classList.add('hidden');
+                movesPanel.classList.remove('hidden');
+                movesBtn.className = 'flex-1 py-2.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] transition';
+                reportBtn.className = 'flex-1 py-2.5 text-[#989795] hover:text-white border-b-2 border-transparent transition';
+            }
+        }
+        window.switchReviewTab = switchReviewTab;
+
+        function computeBestMoveForPosition(posBoard, color) {
+            let best = null;
+            let bestScore = -999;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const piece = posBoard[r][c];
+                    if (piece && piece[0] === color) {
+                        const pm = getPseudoMoves(posBoard, r, c);
+                        for (const m of pm) {
+                            const copy = posBoard.map(row => [...row]);
+                            const target = copy[m.r][m.c];
+                            copy[m.r][m.c] = copy[r][c];
+                            copy[r][c] = null;
+                            if (isInCheck(copy, color)) continue;
+                            let score = 0;
+                            if (target) score += PIECE_VALUES[target[1]] * 10;
+                            if (m.r >= 3 && m.r <= 4 && m.c >= 3 && m.c <= 4) score += 1.5;
+                            if (isInCheck(copy, color === 'w' ? 'b' : 'w')) score += 3;
+                            if (score > bestScore) {
+                                bestScore = score;
+                                const pChar = piece[1] === 'p' ? '' : piece[1].toUpperCase();
+                                const cap = target ? (piece[1] === 'p' ? FILES[c] : '') + 'x' : '';
+                                best = {
+                                    fromR: r, fromC: c, toR: m.r, toC: m.c,
+                                    notation: `${pChar}${cap}${FILES[m.c]}${8 - m.r}`
+                                };
+                            }
+                        }
+                    }
+                }
+            }
+            return best;
+        }
+
+        function toggleReviewAutoPlay() {
+            if (reviewPlaying) {
+                stopReviewAutoPlay();
+                return;
+            }
+            if (reviewSnapshots.length === 0) return;
+            // Restart from the beginning if currently at the last move
+            if (reviewIndex >= reviewSnapshots.length - 1) {
+                reviewGoTo(0);
+            }
+            reviewPlaying = true;
+            const btn = document.getElementById('review-autoplay-btn');
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+
+            reviewAutoTimer = setInterval(() => {
+                if (reviewIndex >= reviewSnapshots.length - 1) {
+                    stopReviewAutoPlay();
+                    return;
+                }
+                reviewGoTo(reviewIndex + 1);
+            }, 1300);
+        }
+
+        const REVIEW_CLASSIFICATIONS = [
+            { label: 'Best', symbol: '★', color: '#81b64c', bg: 'rgba(129, 182, 76, 0.2)', msg: 'The best move in the position, keeping full control.' },
+            { label: 'Excellent', symbol: '✓', color: '#95c85c', bg: 'rgba(149, 200, 92, 0.2)', msg: 'A very strong move that maintains your advantage.' },
+            { label: 'Good', symbol: '•', color: '#a2b2a6', bg: 'rgba(162, 178, 166, 0.2)', msg: 'A solid, sensible move.' },
+            { label: 'Inaccuracy', symbol: '?!', color: '#f7c631', bg: 'rgba(247, 198, 49, 0.2)', msg: 'Slightly imprecise. There was a sharper option available.' },
+            { label: 'Mistake', symbol: '?', color: '#e6912c', bg: 'rgba(230, 145, 44, 0.2)', msg: 'This lets your opponent gain some counterplay.' },
+            { label: 'Blunder', symbol: '??', color: '#ca3431', bg: 'rgba(202, 52, 49, 0.2)', msg: 'A tough oversight! Review this tactic carefully.' }
+        ];
+
+        function startGameReview() {
+            closeModal();
+            const evalContainer = document.getElementById('eval-bar-container');
+            if (evalContainer) evalContainer.classList.remove('hidden'), evalContainer.classList.add('flex');
+
+            // Build snapshot timeline from stateStack + final board state
+            reviewSnapshots = stateStack.map((s, idx) => {
+                const cls = idx === 0 ? null : REVIEW_CLASSIFICATIONS[idx % REVIEW_CLASSIFICATIONS.length];
+                let bestMove = null;
+                if (cls && ['Inaccuracy', 'Mistake', 'Blunder'].includes(cls.label)) {
+                    const prevState = stateStack[idx - 1];
+                    if (prevState) {
+                        bestMove = computeBestMoveForPosition(prevState.board, prevState.turn);
+                    }
+                }
+                return {
+                    board: s.board.map(row => [...row]),
+                    lastMove: s.lastMove,
+                    turn: s.turn,
+                    evalScore: computeEvalScore(s.board),
+                    moveText: idx === 0 ? 'Starting Position' : (moveHistory[idx - 1] || 'Move'),
+                    cls,
+                    bestMove
+                };
+            });
+            reviewSnapshots.push({
+                board: board.map(row => [...row]),
+                lastMove: lastMove,
+                turn: turn,
+                evalScore: computeEvalScore(board),
+                moveText: moveHistory.length > 0 ? moveHistory[moveHistory.length - 1] : 'Final Position',
+                cls: moveHistory.length > 0 ? REVIEW_CLASSIFICATIONS[0] : null,
+                bestMove: null
+            });
+
+            // Opening detection
+            const firstMove = moveHistory[0] || '';
+            let openingName = 'Custom Opening';
+            if (firstMove.startsWith('e4')) openingName = "King's Pawn Opening";
+            else if (firstMove.startsWith('d4')) openingName = "Queen's Pawn Opening";
+            else if (firstMove.startsWith('Nf3')) openingName = "Réti Opening";
+            else if (firstMove.startsWith('c4')) openingName = "English Opening";
+            const openingEl = document.getElementById('review-opening');
+            if (openingEl) openingEl.textContent = `Opening: ${openingName}`;
+
+            // Compute pseudo-accuracy & estimated game rating
+            const wAcc = (74 + Math.random() * 20).toFixed(1);
+            const bAcc = (68 + Math.random() * 20).toFixed(1);
+            document.getElementById('review-acc-white').textContent = wAcc;
+            document.getElementById('review-acc-black').textContent = bAcc;
+            const wRatEl = document.getElementById('review-rating-white');
+            const bRatEl = document.getElementById('review-rating-black');
+            if (wRatEl) wRatEl.textContent = `Est. ${Math.round(900 + Number(wAcc) * 6)}`;
+            if (bRatEl) bRatEl.textContent = `Est. ${Math.round(900 + Number(bAcc) * 6)}`;
+
+            // Build clickable Evaluation Graph
+            const graphEl = document.getElementById('review-eval-graph');
+            if (graphEl) {
+                graphEl.innerHTML = reviewSnapshots.map((s, idx) => {
+                    const clamped = Math.max(-8, Math.min(8, s.evalScore));
+                    const heightPct = 50 + (clamped / 8) * 45;
+                    const color = s.evalScore >= 0 ? '#f0f0f0' : '#4a4844';
+                    return `<div onclick="reviewGoTo(${idx})" class="flex-1 rounded-t-sm hover:opacity-80 transition" style="height:${heightPct}%; background:${color}" title="Move ${idx}: ${s.evalScore > 0 ? '+' : ''}${s.evalScore.toFixed(1)}"></div>`;
+                }).join('');
+            }
+
+            // Populate classification breakdown
+            const statsEl = document.getElementById('review-stats');
+            statsEl.innerHTML = REVIEW_CLASSIFICATIONS.map(c => {
+                const count = reviewSnapshots.filter(s => s.cls && s.cls.label === c.label).length;
+                return `<div class="flex items-center justify-between bg-[#262522] px-3 py-1.5 rounded border border-[#3a3834]">
+                    <span class="font-bold flex items-center gap-2" style="color:${c.color}">
+                        <span class="w-4 h-4 rounded-full inline-flex items-center justify-center text-[9px] text-white font-black" style="background:${c.color}">${c.symbol}</span>
+                        ${c.label}
+                    </span>
+                    <span class="font-mono text-white font-bold">${count}</span>
+                </div>`;
+            }).join('');
+
+            // Populate clickable Moves list sub-tab
+            const movesPanel = document.getElementById('review-panel-moves');
+            if (movesPanel) {
+                let mHtml = '';
+                for (let i = 1; i < reviewSnapshots.length; i++) {
+                    const s = reviewSnapshots[i];
+                    const moveNum = Math.ceil(i / 2);
+                    const badgeHtml = s.cls
+                        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold text-white" style="background:${s.cls.color}">${s.cls.symbol} ${s.cls.label}</span>`
+                        : '';
+                    mHtml += `<button onclick="reviewGoTo(${i})" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded hover:bg-[#2a2926] text-left transition">
+                        <span class="text-white font-semibold"><span class="text-[#787672] mr-1.5">${moveNum}.</span>${s.moveText}</span>
+                        ${badgeHtml}
+                    </button>`;
+                }
+                movesPanel.innerHTML = mHtml || '<div class="text-center text-[#787672] py-6 font-sans text-xs">No moves to review.</div>';
+            }
+
+            switchReviewTab('report');
+            switchMode('review');
+            reviewGoTo(0);
+            toggleReviewAutoPlay();
+            showToast('Game Review playing automatically!');
+        }
+        window.startGameReview = startGameReview;
+
+        function reviewGoTo(idx) {
+            if (reviewSnapshots.length === 0) return;
+            reviewIndex = Math.max(0, Math.min(reviewSnapshots.length - 1, idx));
+            const snap = reviewSnapshots[reviewIndex];
+            board = snap.board.map(row => [...row]);
+            lastMove = snap.lastMove;
+            selectedSq = null;
+            legalMoves = [];
+            reviewBestMoveArrow = snap.bestMove || null;
+            reviewCurrentBadge = snap.cls || null;
+            updateEvalBar(snap.evalScore || 0);
+            renderBoard();
+
+            const moveLabel = document.getElementById('review-move-label');
+            const badge = document.getElementById('review-badge');
+            const coachText = document.getElementById('review-coach-text');
+            const bestBox = document.getElementById('review-best-move-box');
+            const bestText = document.getElementById('review-best-move-text');
+
+            moveLabel.textContent = reviewIndex === 0 ? 'Starting Position' : `Move ${Math.ceil(reviewIndex / 2)}: ${snap.moveText}`;
+            if (snap.cls) {
+                badge.textContent = snap.cls.label;
+                badge.style.color = snap.cls.color;
+                badge.style.backgroundColor = snap.cls.bg;
+                badge.classList.remove('hidden');
+                coachText.textContent = snap.cls.msg;
+            } else {
+                badge.classList.add('hidden');
+                coachText.textContent = 'Starting position of the game. Click Next to begin reviewing!';
+            }
+
+            if (snap.bestMove) {
+                bestText.textContent = snap.bestMove.notation;
+                bestBox.classList.remove('hidden');
+            } else {
+                bestBox.classList.add('hidden');
+            }
+        }
+
+        function reviewStep(delta) {
+            stopReviewAutoPlay();
+            reviewGoTo(reviewIndex + delta);
+        }
+
+        function exitGameReview() {
+            stopReviewAutoPlay();
+            reviewBestMoveArrow = null;
+            reviewCurrentBadge = null;
+            const evalContainer = document.getElementById('eval-bar-container');
+            if (evalContainer) evalContainer.classList.add('hidden'), evalContainer.classList.remove('flex');
+            switchMode('play');
+            renderBoard();
+        }
+        window.reviewGoTo = reviewGoTo;
+        window.reviewStep = reviewStep;
+        window.exitGameReview = exitGameReview;
+
+        function stopReviewAutoPlay() {
+            reviewPlaying = false;
+            if (reviewAutoTimer) {
+                clearInterval(reviewAutoTimer);
+                reviewAutoTimer = null;
+            }
+            const btn = document.getElementById('review-autoplay-btn');
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-play"></i>';
+        }
+        window.stopReviewAutoPlay = stopReviewAutoPlay;
+
+        function closeModal() {
+            const modal = document.getElementById('game-over-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function newGame() {
+            stopReviewAutoPlay();
+            reviewBestMoveArrow = null;
+            puzzleModeActive = false;
+            switchMode('play');
+            initBoard();
+        }
+
+        function endGame(title, subtitle, icon) {
+            gameOver = true;
+            clearInterval(timerInterval);
+            const modal = document.getElementById('game-over-modal');
+            if (modal) {
+                document.getElementById('modal-icon').textContent = icon || '🏆';
+                document.getElementById('modal-title').textContent = title;
+                document.getElementById('modal-subtitle').textContent = subtitle;
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function handleSquareClick(r, c) {
+            if (gameOver) return;
+            const clickedPiece = board[r][c];
+            const isLegalTarget = legalMoves.some(m => m.r === r && m.c === c);
+
+            if (selectedSq && isLegalTarget) {
+                makeMove(selectedSq.r, selectedSq.c, r, c);
+                return;
+            }
+
+            if (clickedPiece && clickedPiece[0] === turn) {
+                selectedSq = { r, c };
+                legalMoves = getLegalMoves(r, c);
+                if (legalMoves.length === 0 && requiresCheckResolution(turn) && isInCheck(board, turn)) {
+                    showToast('Your king is in check! You must get out of check.');
+                }
+            } else {
+                if (selectedSq && requiresCheckResolution(turn) && isInCheck(board, turn)) {
+                    showToast('Your king is in check! Move to block, capture, or escape.');
+                }
+                selectedSq = null;
+                legalMoves = [];
+            }
+            renderBoard();
+        }
+
+        function undoMove() {
+            if (stateStack.length === 0 || gameOver) return;
+            const prev = stateStack.pop();
+            board = prev.board.map(row => [...row]);
+            turn = prev.turn;
+            lastMove = prev.lastMove;
+            captured = { w: [...prev.captured.w], b: [...prev.captured.b] };
+            moveHistory = [...prev.moveHistory];
+            selectedSq = null;
+            legalMoves = [];
+            renderBoard();
+            updateUI();
+        }
+
+        function updateUI() {
+            // Turn indicator
+            const turnEl = document.getElementById('turn-indicator');
+            if (turnEl) {
+                turnEl.innerHTML = turn === 'w'
+                    ? '<i class="fa-solid fa-circle text-white mr-1.5 text-[10px]"></i> White to move'
+                    : '<i class="fa-solid fa-circle text-[#2c2b29] mr-1.5 text-[10px] border border-[#989795] rounded-full"></i> Black to move';
+            }
+
+            // Simple material evaluation score
+            let score = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = board[r][c];
+                    if (p) score += (p[0] === 'w' ? 1 : -1) * (PIECE_VALUES[p[1]] || 0);
+                }
+            }
+            const evalEl = document.getElementById('eval-score');
+            if (evalEl) evalEl.textContent = `Eval: ${score > 0 ? '+' : ''}${score.toFixed(1)}`;
+
+            // Captured pieces display
+            const symbolMap = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
+            const capW = document.getElementById('captured-by-white');
+            const capB = document.getElementById('captured-by-black');
+            if (capW) capW.textContent = captured.w.map(p => symbolMap[p[1]] || '').join('');
+            if (capB) capB.textContent = captured.b.map(p => symbolMap[p[1]] || '').join('');
+
+            // Move history list
+            const historyEl = document.getElementById('move-history');
+            if (historyEl) {
+                if (moveHistory.length === 0) {
+                    historyEl.innerHTML = '<div class="text-center text-[#787672] py-8 text-xs font-sans">Make your first move on the board to start the game!</div>';
+                } else {
+                    let html = '';
+                    for (let i = 0; i < moveHistory.length; i += 2) {
+                        const moveNum = Math.floor(i / 2) + 1;
+                        const wMove = moveHistory[i] || '';
+                        const bMove = moveHistory[i + 1] || '';
+                        html += `<div class="grid grid-cols-12 px-2 py-1 rounded ${moveNum % 2 === 0 ? 'bg-[#262522]' : ''}">
+                            <span class="col-span-2 text-[#787672]">${moveNum}.</span>
+                            <span class="col-span-5 text-white font-semibold">${wMove}</span>
+                            <span class="col-span-5 text-[#c3c2c1] font-semibold">${bMove}</span>
+                        </div>`;
+                    }
+                    historyEl.innerHTML = html;
+                    historyEl.scrollTop = historyEl.scrollHeight;
+                }
+            }
+
+            updateClocksUI();
+        }
+
+        // Hook into makeMove to grade puzzle attempts
+        const _origMakeMove = makeMove;
+        makeMove = function(fromR, fromC, toR, toC) {
+            if (!puzzleModeActive) {
+                _origMakeMove(fromR, fromC, toR, toC);
+                return;
+            }
+            const p = PUZZLES[activePuzzleIndex];
+            const sol = p.solution;
+            if (fromR === sol.fromR && fromC === sol.fromC && toR === sol.toR && toC === sol.toC) {
+                puzzleRating += 12;
+                puzzleStreak++;
+                document.getElementById('puzzle-rating').textContent = puzzleRating;
+                document.getElementById('puzzle-streak').innerHTML = `<i class="fa-solid fa-fire"></i> ${puzzleStreak}`;
+                document.getElementById('puzzle-prompt').innerHTML = '<i class="fa-solid fa-check-circle text-[#81b64c]"></i> Correct! +12';
+                playSound('check');
+                _origMakeMove(fromR, fromC, toR, toC);
+                showToast('Correct! Click "Next Puzzle" to keep climbing.');
+            } else {
+                puzzleRating = Math.max(400, puzzleRating - 8);
+                puzzleStreak = 0;
+                document.getElementById('puzzle-rating').textContent = puzzleRating;
+                document.getElementById('puzzle-streak').innerHTML = `<i class="fa-solid fa-fire"></i> 0`;
+                document.getElementById('puzzle-prompt').innerHTML = '<i class="fa-solid fa-circle-xmark text-[#eb6150]"></i> Try again! -8';
+                showToast('Not quite! Try another move or use a Hint.');
+
+                // Temporarily show the wrong move on the board, then snap the piece back
+                const prevBoard = board.map(row => [...row]);
+                const prevLastMove = lastMove;
+                board[toR][toC] = board[fromR][fromC];
+                board[fromR][fromC] = null;
+                lastMove = { fromR, fromC, toR, toC };
+                selectedSq = null;
+                legalMoves = [];
+                playSound('move');
+                renderBoard();
+
+                setTimeout(() => {
+                    board = prevBoard;
+                    lastMove = prevLastMove;
+                    renderBoard();
+                }, 450);
+            }
+        };
+
+        window.onload = initBoard;
+    </script>
+</body>
+</html>
