@@ -198,7 +198,7 @@
                             </div>
                             <div class="flex gap-2">
                                 <button onclick="newGame()" class="btn-chess-primary text-white font-bold py-2.5 px-4 rounded-lg text-sm flex-1">New Game</button>
-                                <button onclick="startGameReview()" class="btn-chess-secondary text-white font-semibold py-2.5 px-4 rounded-lg text-sm">Review</button>
+                                <button id="modal-review-btn" onclick="startGameReview()" class="btn-chess-secondary text-white font-semibold py-2.5 px-4 rounded-lg text-sm">Review</button>
                             </div>
                         </div>
                     </div>
@@ -333,6 +333,21 @@
                                 <i class="fa-solid fa-chess-pawn text-[#a2b2a6] text-base mb-1"></i>
                                 <div class="text-white font-bold">Horde</div>
                                 <div class="text-[#989795] text-[10px]">36 pawns vs army</div>
+                            </button>
+                            <button onclick="startVariant('antichess')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-arrow-down-wide-short text-[#d97706] text-base mb-1"></i>
+                                <div class="text-white font-bold">Antichess</div>
+                                <div class="text-[#989795] text-[10px]">Lose all pieces to win</div>
+                            </button>
+                            <button onclick="startVariant('racingkings')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-flag-checkered text-[#a855f7] text-base mb-1"></i>
+                                <div class="text-white font-bold">Racing Kings</div>
+                                <div class="text-[#989795] text-[10px]">Reach rank 8 first!</div>
+                            </button>
+                            <button onclick="startVariant('crazyhouse')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition col-span-2">
+                                <i class="fa-solid fa-hand-holding text-[#2dd4bf] text-base mb-1"></i>
+                                <div class="text-white font-bold">Crazyhouse</div>
+                                <div class="text-[#989795] text-[10px]">Captured pieces drop back onto the board!</div>
                             </button>
                         </div>
                     </div>
@@ -628,6 +643,8 @@
         let selectedTimeControl = 600;
         let currentVariant = 'standard';
         let checkCounts = { w: 0, b: 0 };
+        let crazyhousePocket = { w: [], b: [] };
+        let selectedPocketPiece = null;
         let timerInterval = null;
         let audioCtx = null;
 
@@ -682,6 +699,17 @@
                     ['wp','wp','wp','wp','wp','wp','wp','wp'],
                     ['wp','wp','wp','wp','wp','wp','wp','wp']
                 ];
+            } else if (currentVariant === 'racingkings') {
+                board = [
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    ['bk','br','bb','bn','wn','wb','wr','wk'],
+                    ['bq','br','bb','bn','wn','wb','wr','wq']
+                ];
             } else {
                 board = [
                     backRank.map(p => 'b' + p),
@@ -702,6 +730,8 @@
             stateStack = [];
             captured = { w: [], b: [] };
             checkCounts = { w: 0, b: 0 };
+            crazyhousePocket = { w: [], b: [] };
+            selectedPocketPiece = null;
             gameOver = false;
             whiteTime = selectedTimeControl;
             blackTime = selectedTimeControl;
@@ -711,7 +741,10 @@
                 threecheck: '3-Check',
                 koth: 'King of the Hill',
                 atomic: 'Atomic',
-                horde: 'Horde'
+                horde: 'Horde',
+                antichess: 'Antichess',
+                racingkings: 'Racing Kings',
+                crazyhouse: 'Crazyhouse'
             };
             const nameEl = document.getElementById('active-variant-name');
             if (nameEl) nameEl.textContent = variantLabels[currentVariant] || 'Standard';
@@ -758,29 +791,55 @@
                 el.textContent = 'Captures explode 3×3';
             } else if (currentVariant === 'horde') {
                 el.textContent = 'White: 36 Pawns';
+            } else if (currentVariant === 'antichess') {
+                el.textContent = 'Forced captures • No check';
+            } else if (currentVariant === 'racingkings') {
+                el.textContent = 'First king to rank 8 wins!';
+            } else if (currentVariant === 'crazyhouse') {
+                const pocket = crazyhousePocket[turn] || [];
+                if (pocket.length === 0) {
+                    el.textContent = 'Pocket empty';
+                } else {
+                    const sym = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' };
+                    el.innerHTML = 'Drop: ' + pocket.map((p, idx) =>
+                        `<button onclick="selectPocketPiece(${idx})" class="px-1 rounded ${selectedPocketPiece === idx ? 'bg-[#81b64c] text-white' : 'bg-[#3c3a37] text-white hover:bg-[#4b4844]'} ml-0.5">${sym[p] || p}</button>`
+                    ).join('');
+                }
             } else {
                 el.textContent = '';
             }
         }
 
+        function selectPocketPiece(idx) {
+            selectedPocketPiece = selectedPocketPiece === idx ? null : idx;
+            selectedSq = null;
+            legalMoves = [];
+            updateVariantExtraUI();
+            renderBoard();
+        }
+        window.selectPocketPiece = selectPocketPiece;
+
         function switchPlayTab(tab) {
             const gamePanel = document.getElementById('play-panel-game');
-            const varPanel = document.getElementById('play-panel-variants');
+            const variantsPanel = document.getElementById('play-panel-variants');
             const gameBtn = document.getElementById('play-tab-game');
-            const varBtn = document.getElementById('play-tab-variants');
-            if (!gamePanel || !varPanel) return;
-            if (tab === 'variants') {
-                gamePanel.classList.add('hidden');
-                varPanel.classList.remove('hidden');
-                varPanel.classList.add('flex');
-                varBtn.className = 'flex-1 py-3.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] flex items-center justify-center gap-1.5 transition';
-                gameBtn.className = 'flex-1 py-3.5 text-[#989795] hover:text-white border-b-2 border-transparent transition flex items-center justify-center gap-1.5';
-            } else {
-                varPanel.classList.add('hidden');
-                varPanel.classList.remove('flex');
+            const variantsBtn = document.getElementById('play-tab-variants');
+            if (!gamePanel || !variantsPanel || !gameBtn || !variantsBtn) return;
+
+            if (tab === 'game') {
                 gamePanel.classList.remove('hidden');
+                gamePanel.classList.add('flex');
+                variantsPanel.classList.add('hidden');
+                variantsPanel.classList.remove('flex');
                 gameBtn.className = 'flex-1 py-3.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] flex items-center justify-center gap-1.5 transition';
-                varBtn.className = 'flex-1 py-3.5 text-[#989795] hover:text-white border-b-2 border-transparent transition flex items-center justify-center gap-1.5';
+                variantsBtn.className = 'flex-1 py-3.5 text-[#989795] hover:text-white border-b-2 border-transparent transition flex items-center justify-center gap-1.5';
+            } else if (tab === 'variants') {
+                variantsPanel.classList.remove('hidden');
+                variantsPanel.classList.add('flex');
+                gamePanel.classList.add('hidden');
+                gamePanel.classList.remove('flex');
+                variantsBtn.className = 'flex-1 py-3.5 text-white border-b-2 border-[#81b64c] bg-[#21201d] flex items-center justify-center gap-1.5 transition';
+                gameBtn.className = 'flex-1 py-3.5 text-[#989795] hover:text-white border-b-2 border-transparent transition flex items-center justify-center gap-1.5';
             }
         }
         window.switchPlayTab = switchPlayTab;
@@ -942,23 +1001,46 @@
         // Variants where standard "must resolve check" rules apply (White in Horde has no king)
         function requiresCheckResolution(color) {
             if (currentVariant === 'atomic') return false;
+            if (currentVariant === 'antichess') return false;
             if (currentVariant === 'horde' && color === 'w') return false;
             return true;
+        }
+
+        function hasAnyCapture(color) {
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (board[r][c] && board[r][c][0] === color) {
+                        const pm = getPseudoMoves(board, r, c);
+                        if (pm.some(m => !!board[m.r][m.c])) return true;
+                    }
+                }
+            }
+            return false;
         }
 
         function getLegalMoves(r, c) {
             const piece = board[r][c];
             if (!piece || piece[0] !== turn) return [];
             const mustEscapeCheck = requiresCheckResolution(turn);
+            const mustCapture = currentVariant === 'antichess' && hasAnyCapture(turn);
             return getPseudoMoves(board, r, c).filter(m => {
+                const isCapture = !!board[m.r][m.c];
+                // Antichess: if any capture exists, you must capture
+                if (mustCapture && !isCapture) return false;
                 // Atomic: Kings cannot capture any piece
-                if (currentVariant === 'atomic' && piece[1] === 'k' && board[m.r][m.c]) {
+                if (currentVariant === 'atomic' && piece[1] === 'k' && isCapture) {
                     return false;
                 }
                 const copy = board.map(row => [...row]);
-                const isCapture = !!copy[m.r][m.c];
                 copy[m.r][m.c] = copy[r][c];
                 copy[r][c] = null;
+
+                // Racing Kings: neither player may ever give check
+                if (currentVariant === 'racingkings') {
+                    const opp = turn === 'w' ? 'b' : 'w';
+                    if (isInCheck(copy, turn) || isInCheck(copy, opp)) return false;
+                    return true;
+                }
 
                 // Atomic: Simulate explosion and disallow blowing up your own king
                 if (currentVariant === 'atomic' && isCapture) {
@@ -1015,6 +1097,10 @@
 
             if (target) {
                 captured[turn].push(target);
+                // Crazyhouse: add captured piece type to mover's pocket
+                if (currentVariant === 'crazyhouse' && target[1] !== 'k') {
+                    crazyhousePocket[turn].push(target[1]);
+                }
             }
 
             board[toR][toC] = piece;
@@ -1071,15 +1157,32 @@
                 endGame(moverColor === 'w' ? 'White Won!' : 'Black Won!', 'King of the Hill!', '👑');
             }
 
+            // Racing Kings win condition: first king to reach the 8th rank (row 0)
+            if (currentVariant === 'racingkings' && piece[1] === 'k' && toR === 0) {
+                endGame(moverColor === 'w' ? 'White Won!' : 'Black Won!', 'Reached the 8th rank first!', '🏁');
+            }
+
+            // Antichess win condition: player loses all their pieces
+            if (currentVariant === 'antichess') {
+                const moverLeft = board.flat().filter(p => p && p[0] === moverColor).length;
+                if (moverLeft === 0) {
+                    endGame(moverColor === 'w' ? 'White Won!' : 'Black Won!', 'Lost all pieces!', '🎉');
+                }
+            }
+
             selectedSq = null;
             legalMoves = [];
+            selectedPocketPiece = null;
+            updateVariantExtraUI();
 
-            if (inCheck) playSound('check');
+            if (inCheck && currentVariant !== 'antichess') playSound('check');
             else if (isCapture) playSound('capture');
             else playSound('move');
 
             if (!gameOver && !hasAnyLegalMove(turn)) {
-                if (inCheck) {
+                if (currentVariant === 'antichess') {
+                    endGame(turn === 'w' ? 'White Won!' : 'Black Won!', 'Stalemated (wins in Antichess)!', '🎉');
+                } else if (inCheck) {
                     const winner = turn === 'w' ? 'Black Won!' : 'White Won!';
                     endGame(winner, 'by Checkmate', '🏆');
                 } else {
@@ -1497,6 +1600,10 @@
         ];
 
         function startGameReview() {
+            if (currentVariant !== 'standard') {
+                showToast('Game Review is only available for Standard chess games.');
+                return;
+            }
             closeModal();
             const evalContainer = document.getElementById('eval-bar-container');
             if (evalContainer) evalContainer.classList.remove('hidden'), evalContainer.classList.add('flex');
@@ -1690,6 +1797,14 @@
                 document.getElementById('modal-icon').textContent = icon || '🏆';
                 document.getElementById('modal-title').textContent = title;
                 document.getElementById('modal-subtitle').textContent = subtitle;
+                const reviewBtn = document.getElementById('modal-review-btn');
+                if (reviewBtn) {
+                    if (currentVariant === 'standard') {
+                        reviewBtn.classList.remove('hidden');
+                    } else {
+                        reviewBtn.classList.add('hidden');
+                    }
+                }
                 modal.classList.remove('hidden');
             }
         }
@@ -1697,6 +1812,36 @@
         function handleSquareClick(r, c) {
             if (gameOver) return;
             const clickedPiece = board[r][c];
+
+            // Crazyhouse piece drop from pocket
+            if (currentVariant === 'crazyhouse' && selectedPocketPiece !== null) {
+                const pType = crazyhousePocket[turn][selectedPocketPiece];
+                if (!clickedPiece && pType) {
+                    if (pType === 'p' && (r === 0 || r === 7)) {
+                        showToast("Pawns can't be dropped on the 1st or 8th rank!");
+                        return;
+                    }
+                    stateStack.push({
+                        board: board.map(row => [...row]),
+                        turn,
+                        lastMove,
+                        captured: { w: [...captured.w], b: [...captured.b] },
+                        moveHistory: [...moveHistory]
+                    });
+                    board[r][c] = turn + pType;
+                    crazyhousePocket[turn].splice(selectedPocketPiece, 1);
+                    selectedPocketPiece = null;
+                    lastMove = { fromR: r, fromC: c, toR: r, toC: c };
+                    moveHistory.push(`${pType === 'p' ? '' : pType.toUpperCase()}@${FILES[c]}${8 - r}`);
+                    turn = turn === 'w' ? 'b' : 'w';
+                    playSound('move');
+                    updateVariantExtraUI();
+                    renderBoard();
+                    updateUI();
+                    return;
+                }
+            }
+
             const isLegalTarget = legalMoves.some(m => m.r === r && m.c === c);
 
             if (selectedSq && isLegalTarget) {
