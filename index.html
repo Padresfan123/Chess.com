@@ -326,30 +326,30 @@
                                 <div class="text-white font-bold">King of the Hill</div>
                                 <div class="text-[#989795] text-[10px]">Reach center to win</div>
                             </button>
-                            <button onclick="startVariant('atomic')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
-                                <i class="fa-solid fa-bomb text-[#eb6150] text-base mb-1"></i>
-                                <div class="text-white font-bold">Atomic</div>
-                                <div class="text-[#989795] text-[10px]">Captures explode!</div>
-                            </button>
-                            <button onclick="startVariant('horde')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
-                                <i class="fa-solid fa-chess-pawn text-[#a2b2a6] text-base mb-1"></i>
-                                <div class="text-white font-bold">Horde</div>
-                                <div class="text-[#989795] text-[10px]">36 pawns vs army</div>
-                            </button>
-                            <button onclick="startVariant('antichess')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
-                                <i class="fa-solid fa-arrow-down-wide-short text-[#d97706] text-base mb-1"></i>
-                                <div class="text-white font-bold">Antichess</div>
-                                <div class="text-[#989795] text-[10px]">Lose all pieces to win</div>
-                            </button>
-                            <button onclick="startVariant('racingkings')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
-                                <i class="fa-solid fa-flag-checkered text-[#a855f7] text-base mb-1"></i>
-                                <div class="text-white font-bold">Racing Kings</div>
-                                <div class="text-[#989795] text-[10px]">Reach rank 8 first!</div>
-                            </button>
-                            <button onclick="startVariant('crazyhouse')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition col-span-2">
+                            <button onclick="startVariant('crazyhouse')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
                                 <i class="fa-solid fa-hand-holding text-[#2dd4bf] text-base mb-1"></i>
                                 <div class="text-white font-bold">Crazyhouse</div>
-                                <div class="text-[#989795] text-[10px]">Captured pieces drop back onto the board!</div>
+                                <div class="text-[#989795] text-[10px]">Drop captured pieces</div>
+                            </button>
+                            <button onclick="startVariant('fogofwar')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-cloud text-[#94a3b8] text-base mb-1"></i>
+                                <div class="text-white font-bold">Fog of War</div>
+                                <div class="text-[#989795] text-[10px]">Hidden enemy squares</div>
+                            </button>
+                            <button onclick="startVariant('blindfold')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-eye-slash text-[#f43f5e] text-base mb-1"></i>
+                                <div class="text-white font-bold">Blindfold</div>
+                                <div class="text-[#989795] text-[10px]">All pieces invisible</div>
+                            </button>
+                            <button onclick="startVariant('twocheck')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-bolt text-[#facc15] text-base mb-1"></i>
+                                <div class="text-white font-bold">2-Check</div>
+                                <div class="text-[#989795] text-[10px]">Check 2 times to win</div>
+                            </button>
+                            <button onclick="startVariant('pawnbattle')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-chess-pawn text-[#4ade80] text-base mb-1"></i>
+                                <div class="text-white font-bold">Pawn Battle</div>
+                                <div class="text-[#989795] text-[10px]">Kings &amp; pawns only</div>
                             </button>
                         </div>
                     </div>
@@ -635,6 +635,7 @@
         let selectedSq = null;
         let legalMoves = [];
         let lastMove = null;
+        let enPassantTarget = null;
         let moveHistory = [];
         let stateStack = [];
         let captured = { w: [], b: [] };
@@ -712,6 +713,17 @@
                     ['bk','br','bb','bn','wn','wb','wr','wk'],
                     ['bq','br','bb','bn','wn','wb','wr','wq']
                 ];
+            } else if (currentVariant === 'pawnbattle') {
+                board = [
+                    [null,null,null,null,'bk',null,null,null],
+                    ['bp','bp','bp','bp','bp','bp','bp','bp'],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    ['wp','wp','wp','wp','wp','wp','wp','wp'],
+                    [null,null,null,null,'wk',null,null,null]
+                ];
             } else {
                 board = [
                     backRank.map(p => 'b' + p),
@@ -728,6 +740,7 @@
             selectedSq = null;
             legalMoves = [];
             lastMove = null;
+            enPassantTarget = null;
             moveHistory = [];
             stateStack = [];
             captured = { w: [], b: [] };
@@ -741,12 +754,16 @@
                 standard: 'Standard',
                 chess960: 'Chess960',
                 threecheck: '3-Check',
+                twocheck: '2-Check',
                 koth: 'King of the Hill',
                 atomic: 'Atomic',
                 horde: 'Horde',
                 antichess: 'Antichess',
                 racingkings: 'Racing Kings',
-                crazyhouse: 'Crazyhouse'
+                crazyhouse: 'Crazyhouse',
+                fogofwar: 'Fog of War',
+                blindfold: 'Blindfold',
+                pawnbattle: 'Pawn Battle'
             };
             const nameEl = document.getElementById('active-variant-name');
             if (nameEl) nameEl.textContent = variantLabels[currentVariant] || 'Standard';
@@ -787,6 +804,8 @@
             if (!el) return;
             if (currentVariant === 'threecheck') {
                 el.textContent = `Checks — W: ${checkCounts.w}/3 | B: ${checkCounts.b}/3`;
+            } else if (currentVariant === 'twocheck') {
+                el.textContent = `Checks — W: ${checkCounts.w}/2 | B: ${checkCounts.b}/2`;
             } else if (currentVariant === 'koth') {
                 el.textContent = 'Reach d4/e4/d5/e5!';
             } else if (currentVariant === 'atomic') {
@@ -797,6 +816,12 @@
                 el.textContent = 'Forced captures • No check';
             } else if (currentVariant === 'racingkings') {
                 el.textContent = 'First king to rank 8 wins!';
+            } else if (currentVariant === 'fogofwar') {
+                el.textContent = 'Enemy pieces hidden in fog';
+            } else if (currentVariant === 'blindfold') {
+                el.textContent = 'All pieces are hidden!';
+            } else if (currentVariant === 'pawnbattle') {
+                el.textContent = 'Kings & Pawns only';
             } else if (currentVariant === 'crazyhouse') {
                 const pocket = crazyhousePocket[turn] || [];
                 if (pocket.length === 0) {
@@ -804,7 +829,7 @@
                 } else {
                     const sym = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' };
                     el.innerHTML = 'Drop: ' + pocket.map((p, idx) =>
-                        `<button onclick="selectPocketPiece(${idx})" class="px-1 rounded ${selectedPocketPiece === idx ? 'bg-[#81b64c] text-white' : 'bg-[#3c3a37] text-white hover:bg-[#4b4844]'} ml-0.5">${sym[p] || p}</button>`
+                        `<button onclick="selectPocketPiece(${idx})" class="px-1.5 py-0.5 rounded text-xs transition ${selectedPocketPiece === idx ? 'bg-[#81b64c] text-white ring-1 ring-white' : 'bg-[#3c3a37] text-white hover:bg-[#4b4844]'} ml-0.5" title="Click to drop on board">${sym[p] || p}</button>`
                     ).join('');
                 }
             } else {
@@ -949,6 +974,14 @@
                     const nr = r + dir, nc = c + dc;
                     if (inBounds(nr, nc) && b[nr][nc] && b[nr][nc][0] !== color) {
                         moves.push({ r: nr, c: nc });
+                    } else if (
+                        currentVariant !== 'racingkings' &&
+                        enPassantTarget &&
+                        enPassantTarget.r === nr &&
+                        enPassantTarget.c === nc &&
+                        b[r][nc] === (color === 'w' ? 'b' : 'w') + 'p'
+                    ) {
+                        moves.push({ r: nr, c: nc, enPassant: true });
                     }
                 }
             } else if (type === 'n') {
@@ -1019,7 +1052,7 @@
                 for (let c = 0; c < 8; c++) {
                     if (board[r][c] && board[r][c][0] === color) {
                         const pm = getPseudoMoves(board, r, c);
-                        if (pm.some(m => !!board[m.r][m.c])) return true;
+                        if (pm.some(m => !!board[m.r][m.c] || m.enPassant)) return true;
                     }
                 }
             }
@@ -1032,7 +1065,7 @@
             const mustEscapeCheck = requiresCheckResolution(turn);
             const mustCapture = currentVariant === 'antichess' && hasAnyCapture(turn);
             return getPseudoMoves(board, r, c).filter(m => {
-                const isCapture = !!board[m.r][m.c];
+                const isCapture = !!board[m.r][m.c] || !!m.enPassant;
                 // Antichess: if any capture exists, you must capture
                 if (mustCapture && !isCapture) return false;
                 // Atomic: Kings cannot capture any piece
@@ -1042,6 +1075,9 @@
                 const copy = board.map(row => [...row]);
                 copy[m.r][m.c] = copy[r][c];
                 copy[r][c] = null;
+                if (m.enPassant) {
+                    copy[r][m.c] = null;
+                }
 
                 // Racing Kings: neither player may ever give check
                 if (currentVariant === 'racingkings') {
@@ -1095,12 +1131,20 @@
                 board: board.map(row => [...row]),
                 turn,
                 lastMove,
+                enPassantTarget,
                 captured: { w: [...captured.w], b: [...captured.b] },
                 moveHistory: [...moveHistory]
             });
 
             const piece = board[fromR][fromC];
-            const target = board[toR][toC];
+            const isEnPassant = piece[1] === 'p' &&
+                currentVariant !== 'racingkings' &&
+                enPassantTarget &&
+                enPassantTarget.r === toR &&
+                enPassantTarget.c === toC &&
+                !board[toR][toC] &&
+                fromC !== toC;
+            const target = isEnPassant ? board[fromR][toC] : board[toR][toC];
             const isCapture = !!target;
 
             if (target) {
@@ -1113,6 +1157,16 @@
 
             board[toR][toC] = piece;
             board[fromR][fromC] = null;
+            if (isEnPassant) {
+                board[fromR][toC] = null;
+            }
+
+            // Update en passant target square for the next move
+            if (piece[1] === 'p' && Math.abs(toR - fromR) === 2 && currentVariant !== 'racingkings') {
+                enPassantTarget = { r: (fromR + toR) / 2, c: fromC };
+            } else {
+                enPassantTarget = null;
+            }
 
             // Atomic Chess explosion on capture
             if (currentVariant === 'atomic' && isCapture) {
@@ -1259,23 +1313,26 @@
                         sq.classList.add('sq-koth-hill');
                     }
 
-                    // Coordinate Labels
-                    if (j === 0) {
-                        const rankLabel = document.createElement('span');
-                        rankLabel.className = 'absolute top-0.5 left-1 text-[10px] font-bold opacity-80 pointer-events-none';
-                        rankLabel.textContent = 8 - r;
-                        sq.appendChild(rankLabel);
-                    }
-                    if (i === 7) {
-                        const fileLabel = document.createElement('span');
-                        fileLabel.className = 'absolute bottom-0.5 right-1 text-[10px] font-bold opacity-80 pointer-events-none';
-                        fileLabel.textContent = FILES[c];
-                        sq.appendChild(fileLabel);
-                    }
-
-                    // Piece SVG
+                    // Piece SVG (respecting Fog of War and Blindfold visibility)
                     const piece = board[r][c];
-                    if (piece) {
+                    const isBlind = currentVariant === 'blindfold';
+                    let isFogged = false;
+                    if (currentVariant === 'fogofwar' && (!piece || piece[0] !== turn)) {
+                        let visible = false;
+                        for (let rr = 0; rr < 8 && !visible; rr++) {
+                            for (let cc = 0; cc < 8 && !visible; cc++) {
+                                if (board[rr][cc] && board[rr][cc][0] === turn) {
+                                    if (getPseudoMoves(board, rr, cc).some(m => m.r === r && m.c === c)) {
+                                        visible = true;
+                                    }
+                                }
+                            }
+                        }
+                        if (!visible) isFogged = true;
+                    }
+                    if (isFogged) {
+                        sq.style.backgroundColor = '#1c1b19';
+                    } else if (piece && !isBlind) {
                         const pDiv = document.createElement('div');
                         pDiv.className = 'chess-piece';
                         pDiv.innerHTML = PIECE_SVGS[piece];
@@ -1829,23 +1886,45 @@
                         showToast("Pawns can't be dropped on the 1st or 8th rank!");
                         return;
                     }
+                    // Verify the drop does not leave own king in check
+                    const testBoard = board.map(row => [...row]);
+                    testBoard[r][c] = turn + pType;
+                    if (isInCheck(testBoard, turn)) {
+                        showToast("Illegal drop: your king would remain in check!");
+                        return;
+                    }
                     stateStack.push({
                         board: board.map(row => [...row]),
                         turn,
                         lastMove,
+                        enPassantTarget,
                         captured: { w: [...captured.w], b: [...captured.b] },
-                        moveHistory: [...moveHistory]
+                        moveHistory: [...moveHistory],
+                        crazyhousePocket: { w: [...crazyhousePocket.w], b: [...crazyhousePocket.b] }
                     });
                     board[r][c] = turn + pType;
                     crazyhousePocket[turn].splice(selectedPocketPiece, 1);
                     selectedPocketPiece = null;
                     lastMove = { fromR: r, fromC: c, toR: r, toC: c };
-                    moveHistory.push(`${pType === 'p' ? '' : pType.toUpperCase()}@${FILES[c]}${8 - r}`);
-                    turn = turn === 'w' ? 'b' : 'w';
-                    playSound('move');
+                    enPassantTarget = null;
+                    const opp = turn === 'w' ? 'b' : 'w';
+                    const givesCheck = isInCheck(board, opp);
+                    moveHistory.push(`${pType === 'p' ? '' : pType.toUpperCase()}@${FILES[c]}${8 - r}${givesCheck ? '+' : ''}`);
+                    turn = opp;
+                    playSound(givesCheck ? 'check' : 'move');
                     updateVariantExtraUI();
+                    if (!gameOver && !hasAnyLegalMove(turn)) {
+                        if (givesCheck) {
+                            endGame(turn === 'w' ? 'Black Won!' : 'White Won!', 'by Checkmate', '🏆');
+                        } else {
+                            endGame('Draw!', 'by Stalemate', '🤝');
+                        }
+                    }
                     renderBoard();
                     updateUI();
+                    if (!gameOver && turn === 'b' && document.getElementById('ai-toggle').value === 'on') {
+                        setTimeout(makeAIMove, 450);
+                    }
                     return;
                 }
             }
@@ -1854,6 +1933,14 @@
 
             if (selectedSq && isLegalTarget) {
                 makeMove(selectedSq.r, selectedSq.c, r, c);
+                return;
+            }
+
+            // Clicking the already-selected piece deselects it in any variant
+            if (selectedSq && selectedSq.r === r && selectedSq.c === c) {
+                selectedSq = null;
+                legalMoves = [];
+                renderBoard();
                 return;
             }
 
@@ -1875,14 +1962,27 @@
 
         function undoMove() {
             if (stateStack.length === 0 || gameOver) return;
-            const prev = stateStack.pop();
+            const aiOn = document.getElementById('ai-toggle')?.value === 'on';
+            // If playing against the bot and it's White's turn, pop both the AI reply and the user's move
+            const stepsToUndo = (aiOn && turn === 'w' && stateStack.length >= 2) ? 2 : 1;
+            let prev = null;
+            for (let i = 0; i < stepsToUndo; i++) {
+                prev = stateStack.pop();
+            }
+            if (!prev) return;
             board = prev.board.map(row => [...row]);
             turn = prev.turn;
             lastMove = prev.lastMove;
+            enPassantTarget = prev.enPassantTarget || null;
             captured = { w: [...prev.captured.w], b: [...prev.captured.b] };
             moveHistory = [...prev.moveHistory];
+            if (prev.crazyhousePocket) {
+                crazyhousePocket = { w: [...prev.crazyhousePocket.w], b: [...prev.crazyhousePocket.b] };
+            }
             selectedSq = null;
+            selectedPocketPiece = null;
             legalMoves = [];
+            updateVariantExtraUI();
             renderBoard();
             updateUI();
         }
