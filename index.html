@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chess.com - Play Chess Online</title>
+    <!-- Browser Tab Favicon -->
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <!-- Tailwind CSS for layout and utility styling -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Montserrat -->
@@ -995,12 +997,18 @@
         function isInCheck(b, color) {
             const king = findKing(b, color);
             if (!king) return false;
+            // In Atomic Chess, if the two kings are adjacent, neither king can be in check
+            if (currentVariant === 'atomic') {
+                const oppKing = findKing(b, color === 'w' ? 'b' : 'w');
+                if (oppKing && Math.abs(king.r - oppKing.r) <= 1 && Math.abs(king.c - oppKing.c) <= 1) {
+                    return false;
+                }
+            }
             return isSquareAttacked(b, king.r, king.c, color === 'w' ? 'b' : 'w');
         }
 
         // Variants where standard "must resolve check" rules apply (White in Horde has no king)
         function requiresCheckResolution(color) {
-            if (currentVariant === 'atomic') return false;
             if (currentVariant === 'antichess') return false;
             if (currentVariant === 'horde' && color === 'w') return false;
             return true;
@@ -1054,10 +1062,10 @@
                         }
                     }
                     if (!findKing(copy, turn)) return false;
-                    // Winning explosion against opponent king is legal
+                    // Winning explosion against opponent king is legal (as long as your own king survives)
                     const opp = turn === 'w' ? 'b' : 'w';
                     if (!findKing(copy, opp)) return true;
-                    return true;
+                    return !isInCheck(copy, turn);
                 }
 
                 if (mustEscapeCheck) {
