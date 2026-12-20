@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Signature Chess.com Green Gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#302e2b"/>
+      <stop offset="100%" stop-color="#1f1e1b"/>
+    </linearGradient>
+    <linearGradient id="pieceGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a3d160"/>
+      <stop offset="100%" stop-color="#5d9948"/>
+    </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Rounded Square Favicon Background -->
+  <rect x="16" y="16" width="480" height="480" rx="96" ry="96" fill="url(#bgGrad)" stroke="#3a3834" stroke-width="8"/>
+
+  <!-- Subtle 2x2 Chessboard Accent Grid in the Background -->
+  <g opacity="0.12">
+    <rect x="48" y="48" width="208" height="208" rx="24" fill="#ebecd0"/>
+    <rect x="256" y="256" width="208" height="208" rx="24" fill="#ebecd0"/>
+    <rect x="256" y="48" width="208" height="208" rx="24" fill="#81b64c"/>
+    <rect x="48" y="256" width="208" height="208" rx="24" fill="#81b64c"/>
+  </g>
+
+  <!-- Iconic Green Pawn/King Emblem -->
+  <g filter="url(#softShadow)">
+    <!-- Cross on top -->
+    <rect x="242" y="76" width="28" height="68" rx="8" fill="url(#pieceGrad)"/>
+    <rect x="222" y="96" width="68" height="26" rx="8" fill="url(#pieceGrad)"/>
+
+    <!-- Head -->
+    <circle cx="256" cy="182" r="54" fill="url(#pieceGrad)"/>
+
+    <!-- Collar / Neck Ring -->
+    <rect x="192" y="226" width="128" height="28" rx="14" fill="url(#pieceGrad)"/>
+
+    <!-- Body / Pedestal -->
+    <path d="M 212 254 C 206 318, 152 346, 134 398 L 378 398 C 360 346, 306 318, 300 254 Z" fill="url(#pieceGrad)"/>
+
+    <!-- Base -->
+    <rect x="116" y="394" width="280" height="44" rx="18" fill="url(#pieceGrad)"/>
+    <rect x="136" y="398" width="240" height="8" rx="4" fill="#d4f0a8" opacity="0.35"/>
+  </g>
+</svg>
