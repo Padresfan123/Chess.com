@@ -204,6 +204,22 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Puzzle Solved Congratulations Modal Overlay -->
+                    <div id="puzzle-solved-modal" class="hidden absolute inset-0 bg-black/70 flex items-center justify-center z-40 p-4">
+                        <div class="bg-[#262522] border border-[#81b64c] rounded-xl p-6 max-w-xs w-full text-center shadow-2xl space-y-4">
+                            <div class="text-5xl">🎉</div>
+                            <div>
+                                <h2 class="text-white font-extrabold text-2xl">Puzzle Solved!</h2>
+                                <p id="puzzle-solved-msg" class="text-[#c3c2c1] text-sm mt-1">Great job! You found the winning move.</p>
+                                <div class="mt-2 inline-block bg-[#81b64c]/20 text-[#81b64c] font-mono font-bold text-xs px-2.5 py-1 rounded-full">+12 Rating</div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="closePuzzleSolvedModal(); loadNextPuzzle();" class="btn-chess-primary text-white font-bold py-2.5 px-4 rounded-lg text-sm flex-1">Next Puzzle</button>
+                                <button onclick="closePuzzleSolvedModal()" class="btn-chess-secondary text-white font-semibold py-2.5 px-4 rounded-lg text-sm">Keep Playing</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -326,6 +342,11 @@
                                 <div class="text-white font-bold">King of the Hill</div>
                                 <div class="text-[#989795] text-[10px]">Reach center to win</div>
                             </button>
+                            <button onclick="startVariant('atomic')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                                <i class="fa-solid fa-bomb text-[#eb6150] text-base mb-1"></i>
+                                <div class="text-white font-bold">Atomic</div>
+                                <div class="text-[#989795] text-[10px]">Captures explode 3×3</div>
+                            </button>
                             <button onclick="startVariant('crazyhouse')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
                                 <i class="fa-solid fa-hand-holding text-[#2dd4bf] text-base mb-1"></i>
                                 <div class="text-white font-bold">Crazyhouse</div>
@@ -412,10 +433,10 @@
 
                     <!-- Chess.com Puzzle Sub-Modes -->
                     <div class="grid grid-cols-2 gap-2 text-xs">
-                        <button onclick="loadPuzzle(0)" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
+                        <button onclick="loadDailyPuzzle()" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
                             <i class="fa-solid fa-calendar-day text-[#81b64c] text-base mb-1"></i>
                             <div class="text-white font-bold">Daily Puzzle</div>
-                            <div class="text-[#989795] text-[10px]">Curated tactic</div>
+                            <div class="text-[#989795] text-[10px]">New puzzle every day</div>
                         </button>
                         <button onclick="showToast('Puzzle Rush: 3-Min mode ready!')" class="bg-[#262522] hover:bg-[#302e2b] border border-[#3a3834] p-2.5 rounded-lg text-left transition">
                             <i class="fa-solid fa-fire text-[#eb6150] text-base mb-1"></i>
@@ -1448,6 +1469,7 @@
             {
                 title: "Puzzle #1: Scholar's Mate Finish",
                 theme: "Daily Puzzle • Mate in 1",
+                goal: "Checkmate in 1 move!",
                 diff: "Easy",
                 rating: 1120,
                 desc: "White to move. Deliver immediate checkmate on f7!",
@@ -1468,6 +1490,7 @@
             {
                 title: "Puzzle #2: Back Rank Mate",
                 theme: "Tactics • Mate in 1",
+                goal: "Checkmate in 1 move!",
                 diff: "Easy",
                 rating: 1250,
                 desc: "Black's king is trapped behind its pawns. Deliver checkmate on the back rank!",
@@ -1488,6 +1511,7 @@
             {
                 title: "Puzzle #3: Queen Back Rank Mate",
                 theme: "Tactics • Mate in 1",
+                goal: "Checkmate in 1 move!",
                 diff: "Easy",
                 rating: 1320,
                 desc: "White to move. Use your Queen to deliver checkmate on the 8th rank!",
@@ -1504,11 +1528,49 @@
                     [null,null,null,null,null,'wp','wp','wp'],
                     [null,null,null,'wq',null,null,'wk',null]
                 ]
+            },
+            {
+                title: "Puzzle #4: Knight Royal Fork",
+                theme: "Tactics • Royal Fork",
+                goal: "Fork the Black King and Rook!",
+                diff: "Medium",
+                rating: 1380,
+                desc: "White to move. Fork the Black King and Rook with your Knight!",
+                hint: "Jump your Knight from e5 to f7 to check the King on h8 and attack the Rook on d8.",
+                turn: 'w',
+                solution: { fromR: 3, fromC: 4, toR: 1, toC: 5 }, // Nf7+
+                board: [
+                    [null,null,null,'br',null,null,null,'bk'],
+                    [null,null,null,null,null,null,'bp','bp'],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,'wn',null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,null,null,null],
+                    [null,null,null,null,null,'wp','wp','wp'],
+                    [null,null,null,null,null,null,'wk',null]
+                ]
             }
         ];
 
-        let activePuzzleIndex = 0;
+        function getDailyPuzzleIndex() {
+            const now = new Date();
+            const start = new Date(now.getFullYear(), 0, 0);
+            const dayOfYear = Math.floor((now - start) / 86400000);
+            return dayOfYear % PUZZLES.length;
+        }
+
+        function loadDailyPuzzle() {
+            const idx = getDailyPuzzleIndex();
+            loadPuzzle(idx);
+            const dateStr = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            document.getElementById('puzzle-theme').textContent = `Daily Puzzle (${dateStr}) • ${PUZZLES[idx].theme.split('•').pop().trim()}`;
+            showToast(`Loaded today's Daily Puzzle (${dateStr})!`);
+        }
+        window.loadDailyPuzzle = loadDailyPuzzle;
+
+        let activePuzzleIndex = getDailyPuzzleIndex();
         let puzzleModeActive = false;
+        let puzzleSolved = false;
         let puzzleRating = 1452;
         let puzzleStreak = 0;
 
@@ -1516,9 +1578,12 @@
             const p = PUZZLES[idx % PUZZLES.length];
             activePuzzleIndex = idx % PUZZLES.length;
             puzzleModeActive = true;
+            puzzleSolved = false;
             board = p.board.map(row => [...row]);
             turn = p.turn;
             selectedSq = null;
+            selectedPocketPiece = null;
+            enPassantTarget = null;
             legalMoves = [];
             lastMove = null;
             gameOver = false;
@@ -1526,28 +1591,31 @@
             document.getElementById('puzzle-theme').textContent = p.theme;
             document.getElementById('puzzle-diff').textContent = p.diff;
             document.getElementById('puzzle-desc').textContent = p.desc;
-            document.getElementById('puzzle-prompt').innerHTML = '<i class="fa-solid fa-circle-dot text-[#81b64c]"></i> Find the best move!';
+            document.getElementById('puzzle-prompt').innerHTML = `<i class="fa-solid fa-bullseye text-[#81b64c]"></i> Goal: ${p.goal}`;
             document.getElementById('game-over-modal').classList.add('hidden');
+            closePuzzleSolvedModal();
             renderBoard();
             updateUI();
         }
 
-        function loadNextPuzzle() {
-            loadPuzzle(activePuzzleIndex + 1);
-            showToast('Loaded next puzzle!');
+        function showPuzzleSolvedModal(puzzleTitle) {
+            const modal = document.getElementById('puzzle-solved-modal');
+            const msg = document.getElementById('puzzle-solved-msg');
+            if (msg) msg.textContent = `Congratulations on finishing "${puzzleTitle}"!`;
+            if (modal) modal.classList.remove('hidden');
         }
 
-        function showPuzzleHint() {
-            const p = PUZZLES[activePuzzleIndex];
-            showToast('Hint: ' + p.hint);
+        function closePuzzleSolvedModal() {
+            const modal = document.getElementById('puzzle-solved-modal');
+            if (modal) modal.classList.add('hidden');
         }
+        window.closePuzzleSolvedModal = closePuzzleSolvedModal;
 
-        // Hook into switchMode to auto-load puzzle when opening Puzzles tab
         const _origSwitchMode = switchMode;
         switchMode = function(mode) {
             _origSwitchMode(mode);
             if (mode === 'puzzles') {
-                loadPuzzle(activePuzzleIndex);
+                loadDailyPuzzle();
             } else {
                 puzzleModeActive = false;
             }
@@ -2047,13 +2115,19 @@
         // Hook into makeMove to grade puzzle attempts
         const _origMakeMove = makeMove;
         makeMove = function(fromR, fromC, toR, toC) {
-            if (!puzzleModeActive) {
+            if (!puzzleModeActive || puzzleSolved) {
                 _origMakeMove(fromR, fromC, toR, toC);
                 return;
             }
             const p = PUZZLES[activePuzzleIndex];
+            // If it's the opponent's turn in a puzzle, let their move play without grading it as a wrong attempt
+            if (turn !== p.turn) {
+                _origMakeMove(fromR, fromC, toR, toC);
+                return;
+            }
             const sol = p.solution;
             if (fromR === sol.fromR && fromC === sol.fromC && toR === sol.toR && toC === sol.toC) {
+                puzzleSolved = true;
                 puzzleRating += 12;
                 puzzleStreak++;
                 document.getElementById('puzzle-rating').textContent = puzzleRating;
@@ -2061,7 +2135,7 @@
                 document.getElementById('puzzle-prompt').innerHTML = '<i class="fa-solid fa-check-circle text-[#81b64c]"></i> Correct! +12';
                 playSound('check');
                 _origMakeMove(fromR, fromC, toR, toC);
-                showToast('Correct! Click "Next Puzzle" to keep climbing.');
+                showPuzzleSolvedModal(p.title);
             } else {
                 puzzleRating = Math.max(400, puzzleRating - 8);
                 puzzleStreak = 0;
